@@ -1,0 +1,80 @@
+name: Sync upstream and replay customizations
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_sha:
+        description: Full SHA on upstream main (blank freezes current main)
+        required: false
+        type: string
+      build:
+        description: Build after successful sync
+        default: true
+        type: boolean
+      publish:
+        description: Publish GitHub Release after build
+        default: true
+        type: boolean
+      version:
+        description: APK versionName
+        default: 1.4.0
+        required: true
+        type: string
+      version_code:
+        description: APK versionCode (increase for upgrades)
+        default: '47'
+        required: true
+        type: string
+      tag:
+        description: Custom release tag
+        default: v1.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-sync-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.sync.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Replay all custom patches and push a normal commit
+        id: sync
+        env:
+          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+        shell: bash
+        run: bash tools/custom-sync.sh "$UPSTREAM_SHA" --push
+      - name: Preserve conflict details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-sync-conflicts
+          path: ${{ runner.temp }}/custom-sync.*/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+  build:
+    needs: sync
+    if: inputs.build
+    uses: ./.github/workflows/android-signed.yml
+    with:
+      commit: ${{ needs.sync.outputs.commit }}
+      version: ${{ inputs.version }}
+      version_code: ${{ inputs.version_code }}
+      tag: ${{ inputs.tag }}
+      publish: ${{ inputs.publish }}
+    secrets: inherit
