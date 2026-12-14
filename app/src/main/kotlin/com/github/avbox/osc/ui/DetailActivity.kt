@@ -356,7 +356,7 @@ class DetailActivity : BaseActivity(), PageHost {
             appliedFullscreen = full
             if (full) {
                 restoreVideoSizeIfNeeded()
-                if (enteredFromInline()) enterFullscreenFromInline() else enterFullscreenFromDetail()
+                enterFullscreen()
             } else {
                 exitFullscreen()
             }
@@ -364,30 +364,25 @@ class DetailActivity : BaseActivity(), PageHost {
         syncFullBoxSideEffects()
     }
 
-    private fun enterFullscreenFromDetail() {
-        val policy = orientationPolicyValue()
-        policyAtFullscreen = policy
-        requestedOrientation = policy
-        armVideoSizeWatch()
-        hideSysBar()
-    }
-
-    private fun enterFullscreenFromInline() {
+    private fun enterFullscreen() {
+        val inline = enteredFromInline()
         val container = playContainer
-        val knownLandscape = container != null &&
-            container.isPlaybackReady() &&
-            container.hasVideoSize() &&
-            !container.isPortraitVideo()
-        val policy = if (knownLandscape) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
+        // 加载时先请求横屏，尺寸就绪后再按实际视频方向校正。
+        val knownPortrait = container != null &&
+            (!inline || container.isPlaybackReady()) &&
+            container.hasVideoSize() && container.isPortraitVideo()
+        val policy = if (knownPortrait) {
             orientationPolicyValue()
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         policyAtFullscreen = policy
         requestedOrientation = policy
-        vm.markRotationPending(
-            policy == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE && !PlayerUtils.isLandscapeNow(this),
-        )
+        if (inline) {
+            vm.markRotationPending(
+                policy == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE && !PlayerUtils.isLandscapeNow(this),
+            )
+        }
         armVideoSizeWatch()
         hideSysBar()
     }
@@ -454,11 +449,6 @@ class DetailActivity : BaseActivity(), PageHost {
 
     private fun applyVideoOrientation(portraitVideo: Boolean) {
         if (!appliedFullscreen) return
-        if (!enteredFromInline()) {
-            if (portraitVideo) return
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            return
-        }
         val policy = if (portraitVideo) {
             orientationPolicyValue()
         } else {
