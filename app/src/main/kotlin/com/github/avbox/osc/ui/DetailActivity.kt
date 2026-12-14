@@ -364,6 +364,32 @@ class DetailActivity : BaseActivity(), PageHost {
         syncFullBoxSideEffects()
     }
 
+    private var releaseEntryFrame: Runnable? = null
+
+    // 保留上一帧，直到窗口实际完成横屏布局。
+    private fun waitForLandscapeFrame() {
+        val decor = window.decorView
+        if (decor.width > decor.height) return
+        if (android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) return
+        val observer = decor.viewTreeObserver
+        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+            val ready = decor.width > decor.height || !appliedFullscreen ||
+                requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (ready) releaseEntryFrame?.run()
+            ready
+        }
+        val release = Runnable {
+            if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+            releaseEntryFrame?.let { decor.removeCallbacks(it) }
+            releaseEntryFrame = null
+            decor.invalidate()
+        }
+        releaseEntryFrame = release
+        observer.addOnPreDrawListener(listener)
+        // 系统拒绝旋转时避免永久阻塞绘制。
+        decor.postDelayed(release, 1200L)
+    }
+
     private fun enterFullscreen() {
         val inline = enteredFromInline()
         val container = playContainer
@@ -377,6 +403,7 @@ class DetailActivity : BaseActivity(), PageHost {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         policyAtFullscreen = policy
+        if (!knownPortrait) waitForLandscapeFrame()
         requestedOrientation = policy
         if (inline) {
             vm.markRotationPending(
@@ -388,6 +415,7 @@ class DetailActivity : BaseActivity(), PageHost {
     }
 
     private fun exitFullscreen() {
+        releaseEntryFrame?.run()
         val policy = orientationPolicyValue()
         policyAtFullscreen = policy
         requestedOrientation = policy
@@ -517,6 +545,7 @@ class DetailActivity : BaseActivity(), PageHost {
     }
 
     override fun onDestroy() {
+        releaseEntryFrame?.run()
         playContainer?.playbackReadyListener = null
         playContainer?.videoSizeReadyListener = null
         playContainer?.cancelCastWait()
