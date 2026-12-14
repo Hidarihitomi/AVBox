@@ -355,7 +355,8 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
             }
 
             enteringFullscreen -> {
-                slideAnim.snapTo(1f)
+                activity.awaitFullscreenLayout()
+                slideAnim.animateTo(1f, slowSpatialSpec)
                 vm.onEntrySlideFinished()
             }
         }

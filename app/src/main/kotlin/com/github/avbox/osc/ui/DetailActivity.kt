@@ -364,6 +364,12 @@ class DetailActivity : BaseActivity(), PageHost {
         syncFullBoxSideEffects()
     }
 
+    private var entryFrameReady: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    suspend fun awaitFullscreenLayout() {
+        entryFrameReady?.await()
+    }
+
     private var releaseEntryFrame: Runnable? = null
 
     // 保留上一帧，直到窗口实际完成横屏布局。
@@ -378,10 +384,14 @@ class DetailActivity : BaseActivity(), PageHost {
             if (ready) releaseEntryFrame?.run()
             ready
         }
+        val readySignal = kotlinx.coroutines.CompletableDeferred<Unit>()
+        entryFrameReady = readySignal
         val release = Runnable {
             if (observer.isAlive) observer.removeOnPreDrawListener(listener)
             releaseEntryFrame?.let { decor.removeCallbacks(it) }
             releaseEntryFrame = null
+            entryFrameReady = null
+            readySignal.complete(Unit)
             decor.invalidate()
         }
         releaseEntryFrame = release
@@ -488,9 +498,7 @@ class DetailActivity : BaseActivity(), PageHost {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val rotationPending = vm.rotating.value && enteredFromInline()
         settleRotationAfterExit()
-        if (rotationPending && vm.enteringFullscreen.value) vm.onEntrySlideFinished()
     }
 
     fun settleRotationAfterExit() {
