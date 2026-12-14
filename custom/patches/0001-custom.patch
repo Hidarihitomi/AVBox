@@ -225,11 +225,159 @@ index dcfd84b9714a5d78025128e62704102e20d044f0..538f947fd293b119ba53d122c688a770
              return true
          }
          if (url.startsWith("tvbox-torrent:")) {
+diff --git a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt
+index 0d24d8a59fee0b9373aadc6b035623631e609bbb..c50f403a85bfa3364707567642d258432684069f 100644
+--- a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt
++++ b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt
+@@ -356,7 +356,7 @@ class DetailActivity : BaseActivity(), PageHost {
+             appliedFullscreen = full
+             if (full) {
+                 restoreVideoSizeIfNeeded()
+-                if (enteredFromInline()) enterFullscreenFromInline() else enterFullscreenFromDetail()
++                enterFullscreen()
+             } else {
+                 exitFullscreen()
+             }
+@@ -364,35 +364,58 @@ class DetailActivity : BaseActivity(), PageHost {
+         syncFullBoxSideEffects()
+     }
+ 
+-    private fun enterFullscreenFromDetail() {
+-        val policy = orientationPolicyValue()
+-        policyAtFullscreen = policy
+-        requestedOrientation = policy
+-        armVideoSizeWatch()
+-        hideSysBar()
++    private var releaseEntryFrame: Runnable? = null
++
++    // 保留上一帧，直到窗口实际完成横屏布局。
++    private fun waitForLandscapeFrame() {
++        val decor = window.decorView
++        if (decor.width > decor.height) return
++        if (android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) return
++        val observer = decor.viewTreeObserver
++        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
++            val ready = decor.width > decor.height || !appliedFullscreen ||
++                requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++            if (ready) releaseEntryFrame?.run()
++            ready
++        }
++        val release = Runnable {
++            if (observer.isAlive) observer.removeOnPreDrawListener(listener)
++            releaseEntryFrame?.let { decor.removeCallbacks(it) }
++            releaseEntryFrame = null
++            decor.invalidate()
++        }
++        releaseEntryFrame = release
++        observer.addOnPreDrawListener(listener)
++        // 系统拒绝旋转时避免永久阻塞绘制。
++        decor.postDelayed(release, 1200L)
+     }
+ 
+-    private fun enterFullscreenFromInline() {
++    private fun enterFullscreen() {
++        val inline = enteredFromInline()
+         val container = playContainer
+-        val knownLandscape = container != null &&
+-            container.isPlaybackReady() &&
+-            container.hasVideoSize() &&
+-            !container.isPortraitVideo()
+-        val policy = if (knownLandscape) {
+-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+-        } else {
++        // 加载时先请求横屏，尺寸就绪后再按实际视频方向校正。
++        val knownPortrait = container != null &&
++            (!inline || container.isPlaybackReady()) &&
++            container.hasVideoSize() && container.isPortraitVideo()
++        val policy = if (knownPortrait) {
+             orientationPolicyValue()
++        } else {
++            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+         }
+         policyAtFullscreen = policy
++        if (!knownPortrait) waitForLandscapeFrame()
+         requestedOrientation = policy
+-        vm.markRotationPending(
+-            policy == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE && !PlayerUtils.isLandscapeNow(this),
+-        )
++        if (inline) {
++            vm.markRotationPending(
++                policy == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE && !PlayerUtils.isLandscapeNow(this),
++            )
++        }
+         armVideoSizeWatch()
+         hideSysBar()
+     }
+ 
+     private fun exitFullscreen() {
++        releaseEntryFrame?.run()
+         val policy = orientationPolicyValue()
+         policyAtFullscreen = policy
+         requestedOrientation = policy
+@@ -454,11 +477,6 @@ class DetailActivity : BaseActivity(), PageHost {
+ 
+     private fun applyVideoOrientation(portraitVideo: Boolean) {
+         if (!appliedFullscreen) return
+-        if (!enteredFromInline()) {
+-            if (portraitVideo) return
+-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+-            return
+-        }
+         val policy = if (portraitVideo) {
+             orientationPolicyValue()
+         } else {
+@@ -527,6 +545,7 @@ class DetailActivity : BaseActivity(), PageHost {
+     }
+ 
+     override fun onDestroy() {
++        releaseEntryFrame?.run()
+         playContainer?.playbackReadyListener = null
+         playContainer?.videoSizeReadyListener = null
+         playContainer?.cancelCastWait()
 diff --git a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailScreen.kt b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailScreen.kt
-index 05841d2bf0eb653acaba3747e5f717ccb1f166db..a5fcce6c72cf6e4aad1b6649f53004b923ef32e0 100644
+index 05841d2bf0eb653acaba3747e5f717ccb1f166db..e64dc319dd8fa43264ebd7a00fb9ddef06d7ea71 100644
 --- a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailScreen.kt
 +++ b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailScreen.kt
-@@ -707,6 +707,10 @@ private fun rememberDetailHost(
+@@ -337,6 +337,12 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
+         if (playMode == DetailPlayMode.Inline && !full && !exitingFullscreen) slideAnim.snapTo(0f)
+     }
+ 
++    androidx.compose.runtime.DisposableEffect(activity, full, enteringFullscreen) {
++        if (enteringFullscreen) activity.settleRotationAfterExit()
++        activity.applyFullscreen(full || enteringFullscreen)
++        onDispose { }
++    }
++
+     LaunchedEffect(enteringFullscreen, exitingFullscreen) {
+         when {
+             exitingFullscreen -> {
+@@ -349,8 +355,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
+             }
+ 
+             enteringFullscreen -> {
+-                activity.settleRotationAfterExit()
+-                slideAnim.animateTo(1f, slowSpatialSpec)
++                slideAnim.snapTo(1f)
+                 vm.onEntrySlideFinished()
+             }
+         }
+@@ -360,15 +365,6 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
+         activity.setPlayerTouchBlocked(inTransition)
+     }
+ 
+-    LaunchedEffect(full) {
+-        if (fullscreenOrigin != DetailPlayMode.Inline) activity.applyFullscreen(full)
+-    }
+-
+-    LaunchedEffect(full, enteringFullscreen) {
+-        if (fullscreenOrigin == DetailPlayMode.Inline) {
+-            activity.applyFullscreen(full || enteringFullscreen)
+-        }
+-    }
+ 
+     LaunchedEffect(Unit) {
+         vm.toastEvent.collect { message ->
+@@ -707,6 +703,10 @@ private fun rememberDetailHost(
              vm.onEpisodeClick(index)
          }
  

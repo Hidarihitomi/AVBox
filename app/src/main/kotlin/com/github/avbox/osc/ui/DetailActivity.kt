@@ -356,7 +356,7 @@ class DetailActivity : BaseActivity(), PageHost {
             appliedFullscreen = full
             if (full) {
                 restoreVideoSizeIfNeeded()
-                if (enteredFromInline()) enterFullscreenFromInline() else enterFullscreenFromDetail()
+                enterFullscreen()
             } else {
                 exitFullscreen()
             }
@@ -364,35 +364,58 @@ class DetailActivity : BaseActivity(), PageHost {
         syncFullBoxSideEffects()
     }
 
-    private fun enterFullscreenFromDetail() {
-        val policy = orientationPolicyValue()
-        policyAtFullscreen = policy
-        requestedOrientation = policy
-        armVideoSizeWatch()
-        hideSysBar()
+    private var releaseEntryFrame: Runnable? = null
+
+    // 保留上一帧，直到窗口实际完成横屏布局。
+    private fun waitForLandscapeFrame() {
+        val decor = window.decorView
+        if (decor.width > decor.height) return
+        if (android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) return
+        val observer = decor.viewTreeObserver
+        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+            val ready = decor.width > decor.height || !appliedFullscreen ||
+                requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (ready) releaseEntryFrame?.run()
+            ready
+        }
+        val release = Runnable {
+            if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+            releaseEntryFrame?.let { decor.removeCallbacks(it) }
+            releaseEntryFrame = null
+            decor.invalidate()
+        }
+        releaseEntryFrame = release
+        observer.addOnPreDrawListener(listener)
+        // 系统拒绝旋转时避免永久阻塞绘制。
+        decor.postDelayed(release, 1200L)
     }
 
-    private fun enterFullscreenFromInline() {
+    private fun enterFullscreen() {
+        val inline = enteredFromInline()
         val container = playContainer
-        val knownLandscape = container != null &&
-            container.isPlaybackReady() &&
-            container.hasVideoSize() &&
-            !container.isPortraitVideo()
-        val policy = if (knownLandscape) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
+        // 加载时先请求横屏，尺寸就绪后再按实际视频方向校正。
+        val knownPortrait = container != null &&
+            (!inline || container.isPlaybackReady()) &&
+            container.hasVideoSize() && container.isPortraitVideo()
+        val policy = if (knownPortrait) {
             orientationPolicyValue()
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         policyAtFullscreen = policy
+        if (!knownPortrait) waitForLandscapeFrame()
         requestedOrientation = policy
-        vm.markRotationPending(
-            policy == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE && !PlayerUtils.isLandscapeNow(this),
-        )
+        if (inline) {
+            vm.markRotationPending(
+                policy == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE && !PlayerUtils.isLandscapeNow(this),
+            )
+        }
         armVideoSizeWatch()
         hideSysBar()
     }
 
     private fun exitFullscreen() {
+        releaseEntryFrame?.run()
         val policy = orientationPolicyValue()
         policyAtFullscreen = policy
         requestedOrientation = policy
@@ -454,11 +477,6 @@ class DetailActivity : BaseActivity(), PageHost {
 
     private fun applyVideoOrientation(portraitVideo: Boolean) {
         if (!appliedFullscreen) return
-        if (!enteredFromInline()) {
-            if (portraitVideo) return
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            return
-        }
         val policy = if (portraitVideo) {
             orientationPolicyValue()
         } else {
@@ -527,6 +545,7 @@ class DetailActivity : BaseActivity(), PageHost {
     }
 
     override fun onDestroy() {
+        releaseEntryFrame?.run()
         playContainer?.playbackReadyListener = null
         playContainer?.videoSizeReadyListener = null
         playContainer?.cancelCastWait()

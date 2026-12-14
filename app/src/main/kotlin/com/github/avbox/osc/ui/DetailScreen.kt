@@ -337,6 +337,12 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         if (playMode == DetailPlayMode.Inline && !full && !exitingFullscreen) slideAnim.snapTo(0f)
     }
 
+    androidx.compose.runtime.DisposableEffect(activity, full, enteringFullscreen) {
+        if (enteringFullscreen) activity.settleRotationAfterExit()
+        activity.applyFullscreen(full || enteringFullscreen)
+        onDispose { }
+    }
+
     LaunchedEffect(enteringFullscreen, exitingFullscreen) {
         when {
             exitingFullscreen -> {
@@ -349,8 +355,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
             }
 
             enteringFullscreen -> {
-                activity.settleRotationAfterExit()
-                slideAnim.animateTo(1f, slowSpatialSpec)
+                slideAnim.snapTo(1f)
                 vm.onEntrySlideFinished()
             }
         }
@@ -360,15 +365,6 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         activity.setPlayerTouchBlocked(inTransition)
     }
 
-    LaunchedEffect(full) {
-        if (fullscreenOrigin != DetailPlayMode.Inline) activity.applyFullscreen(full)
-    }
-
-    LaunchedEffect(full, enteringFullscreen) {
-        if (fullscreenOrigin == DetailPlayMode.Inline) {
-            activity.applyFullscreen(full || enteringFullscreen)
-        }
-    }
 
     LaunchedEffect(Unit) {
         vm.toastEvent.collect { message ->
