@@ -387,27 +387,21 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             enterFullscreen()
             return _playMode.value
         }
-        if (_fullscreenOrigin.value == DetailPlayMode.Inline) {
-            // 从小窗进入的全屏，退出时直接回到小窗版式：不再走「播客滑出屏幕 → 再瞬移
-            // 回顶部」的两段式转场，避免转场末尾的二次跳变。
-            _fullScreen.value = false
-            _enteringFullscreen.value = false
-            _exitingFullscreen.value = false
-            _rotating.value = DetailPlaybackCommands.exitFullScreenState(facts).second
-            Thunder.cancelPendingParse()
-            _playMode.value = DetailPlayMode.Inline
-            return _playMode.value
-        }
-        val next = DetailFullScreenSlide.exit(slideState()) ?: return _playMode.value
-        applySlideState(next)
-        Thunder.cancelPendingParse()
+        if (!_fullScreen.value && !_enteringFullscreen.value) return _playMode.value
+        // 所有全屏入口都回到详情页小窗，保留当前播放和正在解析的片源。
+        entryRotationFallback?.cancel()
+        _fullscreenOrigin.value = DetailPlayMode.Inline
+        _fullScreen.value = false
+        _enteringFullscreen.value = false
+        _exitingFullscreen.value = false
         _rotating.value = DetailPlaybackCommands.exitFullScreenState(facts).second
-        _playMode.value = DetailPlayMode.Detail
+        _playMode.value = DetailPlayMode.Inline
         return _playMode.value
     }
 
     fun collapseInline(): Boolean {
         if (_playMode.value != DetailPlayMode.Inline) return false
+        Thunder.cancelPendingParse()
         _playMode.value = DetailPlayMode.Detail
         _fullscreenOrigin.value = DetailPlayMode.Detail
         _rotating.value = false
@@ -504,12 +498,6 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
 
     fun onExitSlideFinished() {
         applySlideState(DetailFullScreenSlide.exitFinished(slideState()))
-    }
-
-    fun cancelEntrySlide() {
-        val next = DetailFullScreenSlide.cancelEntry(slideState()) ?: return
-        applySlideState(next)
-        _playMode.value = _fullscreenOrigin.value
     }
 
     private fun slideState() = DetailFullScreenSlideState(

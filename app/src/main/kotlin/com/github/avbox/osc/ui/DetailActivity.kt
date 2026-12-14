@@ -97,19 +97,10 @@ class DetailActivity : BaseActivity(), PageHost {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val container = playContainer
-                if (vm.enteringFullscreen.value) {
-                    vm.cancelEntrySlide()
-                    container?.stopForExitFullscreen()
-                    return
-                }
                 if (vm.exitingFullscreen.value) return
-                if (vm.fullScreen.value) {
-                    if (container != null && container.onBackPressed()) return
-                    val target = vm.onFullScreenToggleRequested(false, playbackFacts())
-                    if (target != DetailPlayMode.Inline) {
-                        container?.stopForExitFullscreen()
-                        container?.hideTipOnUiThread()
-                    }
+                if (vm.enteringFullscreen.value || vm.fullScreen.value) {
+                    if (vm.fullScreen.value && container?.onBackPressed() == true) return
+                    vm.onFullScreenToggleRequested(false, playbackFacts())
                 } else if (vm.playMode.value == DetailPlayMode.Inline) {
                     if (container != null && container.onBackPressed()) return
                     container?.stopForExitFullscreen()

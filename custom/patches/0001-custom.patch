@@ -226,10 +226,33 @@ index dcfd84b9714a5d78025128e62704102e20d044f0..538f947fd293b119ba53d122c688a770
          }
          if (url.startsWith("tvbox-torrent:")) {
 diff --git a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt
-index 0d24d8a59fee0b9373aadc6b035623631e609bbb..c50f403a85bfa3364707567642d258432684069f 100644
+index 0d24d8a59fee0b9373aadc6b035623631e609bbb..bc091ac6c5acf58eb1745db455fa0513c6e22be6 100644
 --- a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt
 +++ b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailActivity.kt
-@@ -356,7 +356,7 @@ class DetailActivity : BaseActivity(), PageHost {
+@@ -97,19 +97,10 @@ class DetailActivity : BaseActivity(), PageHost {
+         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+             override fun handleOnBackPressed() {
+                 val container = playContainer
+-                if (vm.enteringFullscreen.value) {
+-                    vm.cancelEntrySlide()
+-                    container?.stopForExitFullscreen()
+-                    return
+-                }
+                 if (vm.exitingFullscreen.value) return
+-                if (vm.fullScreen.value) {
+-                    if (container != null && container.onBackPressed()) return
+-                    val target = vm.onFullScreenToggleRequested(false, playbackFacts())
+-                    if (target != DetailPlayMode.Inline) {
+-                        container?.stopForExitFullscreen()
+-                        container?.hideTipOnUiThread()
+-                    }
++                if (vm.enteringFullscreen.value || vm.fullScreen.value) {
++                    if (vm.fullScreen.value && container?.onBackPressed() == true) return
++                    vm.onFullScreenToggleRequested(false, playbackFacts())
+                 } else if (vm.playMode.value == DetailPlayMode.Inline) {
+                     if (container != null && container.onBackPressed()) return
+                     container?.stopForExitFullscreen()
+@@ -356,7 +347,7 @@ class DetailActivity : BaseActivity(), PageHost {
              appliedFullscreen = full
              if (full) {
                  restoreVideoSizeIfNeeded()
@@ -238,7 +261,7 @@ index 0d24d8a59fee0b9373aadc6b035623631e609bbb..c50f403a85bfa3364707567642d25843
              } else {
                  exitFullscreen()
              }
-@@ -364,35 +364,58 @@ class DetailActivity : BaseActivity(), PageHost {
+@@ -364,35 +355,58 @@ class DetailActivity : BaseActivity(), PageHost {
          syncFullBoxSideEffects()
      }
  
@@ -314,7 +337,7 @@ index 0d24d8a59fee0b9373aadc6b035623631e609bbb..c50f403a85bfa3364707567642d25843
          val policy = orientationPolicyValue()
          policyAtFullscreen = policy
          requestedOrientation = policy
-@@ -454,11 +477,6 @@ class DetailActivity : BaseActivity(), PageHost {
+@@ -454,11 +468,6 @@ class DetailActivity : BaseActivity(), PageHost {
  
      private fun applyVideoOrientation(portraitVideo: Boolean) {
          if (!appliedFullscreen) return
@@ -326,7 +349,7 @@ index 0d24d8a59fee0b9373aadc6b035623631e609bbb..c50f403a85bfa3364707567642d25843
          val policy = if (portraitVideo) {
              orientationPolicyValue()
          } else {
-@@ -527,6 +545,7 @@ class DetailActivity : BaseActivity(), PageHost {
+@@ -527,6 +536,7 @@ class DetailActivity : BaseActivity(), PageHost {
      }
  
      override fun onDestroy() {
@@ -389,7 +412,7 @@ index 05841d2bf0eb653acaba3747e5f717ccb1f166db..e64dc319dd8fa43264ebd7a00fb9ddef
              vm.showEpisodeSheet()
          }
 diff --git a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailViewModel.kt b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailViewModel.kt
-index 406692b652e83d07ae4c743c00f441e9c31f233a..611e46b1d794a757eaf87b616f708bd746c57a3b 100644
+index 406692b652e83d07ae4c743c00f441e9c31f233a..45320f761a763db70b48df9eba35c47058074bc7 100644
 --- a/app/src/main/kotlin/com/github/avbox/osc/ui/DetailViewModel.kt
 +++ b/app/src/main/kotlin/com/github/avbox/osc/ui/DetailViewModel.kt
 @@ -17,6 +17,7 @@ import com.github.avbox.osc.data.EpisodeTotals
@@ -400,7 +423,44 @@ index 406692b652e83d07ae4c743c00f441e9c31f233a..611e46b1d794a757eaf87b616f708bd7
  import com.github.avbox.osc.player.PlaybackService
  import com.github.avbox.osc.player.PlaybackSession
  import com.github.avbox.osc.sourcedata.PlayUrlOptions
-@@ -460,9 +461,13 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+@@ -386,27 +387,21 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+             enterFullscreen()
+             return _playMode.value
+         }
+-        if (_fullscreenOrigin.value == DetailPlayMode.Inline) {
+-            // 从小窗进入的全屏，退出时直接回到小窗版式：不再走「播客滑出屏幕 → 再瞬移
+-            // 回顶部」的两段式转场，避免转场末尾的二次跳变。
+-            _fullScreen.value = false
+-            _enteringFullscreen.value = false
+-            _exitingFullscreen.value = false
+-            _rotating.value = DetailPlaybackCommands.exitFullScreenState(facts).second
+-            Thunder.cancelPendingParse()
+-            _playMode.value = DetailPlayMode.Inline
+-            return _playMode.value
+-        }
+-        val next = DetailFullScreenSlide.exit(slideState()) ?: return _playMode.value
+-        applySlideState(next)
+-        Thunder.cancelPendingParse()
++        if (!_fullScreen.value && !_enteringFullscreen.value) return _playMode.value
++        // 所有全屏入口都回到详情页小窗，保留当前播放和正在解析的片源。
++        entryRotationFallback?.cancel()
++        _fullscreenOrigin.value = DetailPlayMode.Inline
++        _fullScreen.value = false
++        _enteringFullscreen.value = false
++        _exitingFullscreen.value = false
+         _rotating.value = DetailPlaybackCommands.exitFullScreenState(facts).second
+-        _playMode.value = DetailPlayMode.Detail
++        _playMode.value = DetailPlayMode.Inline
+         return _playMode.value
+     }
+ 
+     fun collapseInline(): Boolean {
+         if (_playMode.value != DetailPlayMode.Inline) return false
++        Thunder.cancelPendingParse()
+         _playMode.value = DetailPlayMode.Detail
+         _fullscreenOrigin.value = DetailPlayMode.Detail
+         _rotating.value = false
+@@ -460,9 +455,13 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
  
      internal fun applyPlaybackEntry(entry: DetailPlaybackEntry, resumable: Boolean = false) {
          val plan = DetailPlaybackPolicy.plan(entry, effectiveEntryPreference(), resumable)
@@ -415,7 +475,20 @@ index 406692b652e83d07ae4c743c00f441e9c31f233a..611e46b1d794a757eaf87b616f708bd7
              plan.targetMode == DetailPlayMode.Inline && current == DetailPlayMode.Detail -> _playMode.value = DetailPlayMode.Inline
          }
          if (plan.startPlayback) _playSignal.value += 1
-@@ -649,11 +654,14 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+@@ -501,12 +500,6 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+         applySlideState(DetailFullScreenSlide.exitFinished(slideState()))
+     }
+ 
+-    fun cancelEntrySlide() {
+-        val next = DetailFullScreenSlide.cancelEntry(slideState()) ?: return
+-        applySlideState(next)
+-        _playMode.value = _fullscreenOrigin.value
+-    }
+-
+     private fun slideState() = DetailFullScreenSlideState(
+         fullScreen = _fullScreen.value,
+         entering = _enteringFullscreen.value,
+@@ -649,11 +642,14 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
  
              val recordKey = sourceKey
              val recordId = vodId
@@ -432,7 +505,7 @@ index 406692b652e83d07ae4c743c00f441e9c31f233a..611e46b1d794a757eaf87b616f708bd7
                  info = if (record != null) {
                      info.copy(
                          playIndex = maxOf(record.playIndex, 0),
-@@ -674,6 +682,12 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+@@ -674,6 +670,12 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
                          playIndex = (keepIndex ?: 0).coerceIn(0, (info.seriesMap?.get(keepFlag)?.size ?: 1) - 1),
                      )
                  }
@@ -445,7 +518,7 @@ index 406692b652e83d07ae4c743c00f441e9c31f233a..611e46b1d794a757eaf87b616f708bd7
                  val restored = restoredSelection(info)
                  info = info.copy(playFlag = restored.first, playIndex = restored.second)
                  resetEngineState(keepChips = true)
-@@ -1019,13 +1033,29 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+@@ -1019,13 +1021,29 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
  
      private fun candidateKey(key: String, id: String): String = "$key|$id"
  
@@ -477,7 +550,7 @@ index 406692b652e83d07ae4c743c00f441e9c31f233a..611e46b1d794a757eaf87b616f708bd7
      }
  
      fun onFlagClick(flagName: String) {
-@@ -1181,7 +1211,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
+@@ -1181,7 +1199,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
      private fun insertVod() {
          val info = vodInfo ?: return
          EpisodeTotals.putFromVod(info)
