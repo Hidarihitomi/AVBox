@@ -1,5 +1,6 @@
 package com.github.avbox.osc.api
 
+import com.github.avbox.osc.bean.TmdbEpisode
 import com.github.avbox.osc.bean.TmdbSearchHit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -80,6 +81,28 @@ class TmdbPosterTest {
         assertEquals("/a.jpg", episodes[0].stillPath)
         assertEquals("", episodes[1].stillPath)
         assertNull(TmdbPoster.decodeEpisodesValue("not-json"))
+    }
+
+    @Test
+    fun episodesValue_incompleteExpiresCompleteDoesNot() {
+        val incomplete = TmdbPoster.encodeEpisodesValue(
+            listOf(TmdbEpisode("第一集", "/a.jpg"), TmdbEpisode("", "")),
+            now = 1000L,
+        )
+        assertTrue(incomplete.startsWith("exp:"))
+        assertEquals(2, TmdbPoster.decodeEpisodesValue(incomplete, now = 2000L)?.size)
+        val afterTtl = 1000L + 12L * 60 * 60 * 1000 + 1
+        assertNull(TmdbPoster.decodeEpisodesValue(incomplete, now = afterTtl))
+        assertEquals(
+            2,
+            TmdbPoster.decodeEpisodesValue(incomplete, now = afterTtl, allowExpired = true)?.size,
+        )
+        val complete = TmdbPoster.encodeEpisodesValue(
+            listOf(TmdbEpisode("第一集", "/a.jpg", "简介")),
+            now = 1000L,
+        )
+        assertTrue(!complete.startsWith("exp:"))
+        assertEquals("简介", TmdbPoster.decodeEpisodesValue(complete, now = afterTtl)?.first()?.overview)
     }
 
     @Test

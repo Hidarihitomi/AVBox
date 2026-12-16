@@ -432,6 +432,32 @@ class TmdbApiTest {
     }
 
     @Test
+    fun mapEpisodes_ongoingExcessPadsLastSeason() {
+        // 追更领先 TMDB：站点 22 集，TMDB 两季共 20 集，超出部分按最后一季续号。
+        val seasons = listOf(TmdbSeason(1, 10), TmdbSeason(2, 10))
+        val refs = TmdbApi.mapEpisodes(seasons, 22, null)!!
+        assertEquals(22, refs.size)
+        assertEquals(TmdbEpisodeRef(2, 10), refs[19])
+        assertEquals(TmdbEpisodeRef(2, 11), refs[20])
+        assertEquals(TmdbEpisodeRef(2, 12), refs[21])
+        // 超出太多仍拒绝，避免错位。
+        assertNull(TmdbApi.mapEpisodes(seasons, 30, null))
+    }
+
+    @Test
+    fun mapEpisodes_hintedSeasonPartialAndExcess() {
+        val seasons = listOf(TmdbSeason(1, 10), TmdbSeason(2, 12))
+        // 带季号提示且站点集数少于该季：以提示季为准，不错位到集数恰好相等的第 1 季。
+        val partial = TmdbApi.mapEpisodes(seasons, 10, 2)!!
+        assertEquals(TmdbEpisodeRef(2, 1), partial.first())
+        assertEquals(TmdbEpisodeRef(2, 10), partial.last())
+        // 略超提示季：按提示季续号补位。
+        val excess = TmdbApi.mapEpisodes(seasons, 14, 2)!!
+        assertEquals(14, excess.size)
+        assertEquals(TmdbEpisodeRef(2, 14), excess.last())
+    }
+
+    @Test
     fun mapEpisodes_singleSeasonPartialTakesFirstN() {
         val seasons = listOf(TmdbSeason(1, 206))
         val refs = TmdbApi.mapEpisodes(seasons, 194, null)!!

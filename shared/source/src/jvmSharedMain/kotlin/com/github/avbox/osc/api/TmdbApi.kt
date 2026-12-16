@@ -63,6 +63,9 @@ object TmdbApi {
     private const val MAX_LOGOS = 3
     private const val MIN_SEGMENTS_PER_EPISODE = 2
     private const val MAX_SEGMENTS_PER_EPISODE = 4
+    // 追更时站点集数可略超 TMDB 已收录集数：超出部分按最后一季续号补位（标题/剧照走兜底），
+    // 超出太多则更像错位/分段，仍拒绝映射。
+    private const val MAX_ONGOING_EXCESS_EPISODES = 6
     private const val LANGUAGE_EN = "en-US"
     private const val LANGUAGE_ZH_SIMPLIFIED = "zh-CN"
     private const val LANGUAGE_ZH_TRADITIONAL = "zh-TW"
@@ -332,6 +335,7 @@ object TmdbApi {
                 TmdbEpisode(
                     name = item.stringOrNull("name").orEmpty(),
                     stillPath = item.stringOrNull("still_path").orEmpty(),
+                    overview = item.stringOrNull("overview").orEmpty(),
                 ),
                 number,
             )
@@ -370,8 +374,16 @@ object TmdbApi {
         val ordered = seasons.filter { it.seasonNumber > 0 && it.episodeCount > 0 }.sortedBy { it.seasonNumber }
         if (ordered.isEmpty()) return null
         if (seasonHint != null) {
-            val hinted = ordered.firstOrNull { it.seasonNumber == seasonHint && it.episodeCount == episodeCount }
-            if (hinted != null) return singleSeasonRefs(hinted, episodeCount)
+            val hinted = ordered.firstOrNull { it.seasonNumber == seasonHint }
+            if (hinted != null) {
+                // 带季号提示时以该季为准：站点集数少于该季按序取前 N 集（防错位到集数恰好相等的其他季），
+                // 略超该季（追更领先 TMDB）按该季续号补位；含特别篇时超出部分可能混入特别篇，不放宽。
+                val hasSpecials = seasons.any { it.seasonNumber == 0 && it.episodeCount > 0 }
+                if (episodeCount <= hinted.episodeCount) return singleSeasonRefs(hinted, episodeCount)
+                if (!hasSpecials && episodeCount - hinted.episodeCount <= MAX_ONGOING_EXCESS_EPISODES) {
+                    return singleSeasonRefs(hinted, episodeCount)
+                }
+            }
         }
         val exact = ordered.filter { it.episodeCount == episodeCount }
         if (exact.size == 1) return singleSeasonRefs(exact[0], episodeCount)
@@ -410,6 +422,22 @@ object TmdbApi {
                 refs.add(TmdbEpisodeRef(ordered[0].seasonNumber, (index + segments - 1) / segments))
             }
             return refs
+        }
+        // 追更领先 TMDB：站点集数略超各季总和时，已收录部分照常映射，超出部分按最后一季续号补位，
+        // 不再整剧放弃分集标题/缩略图。超出太多仍拒绝（防错位）。
+        if (seasonHint == null) {
+            val total = ordered.sumOf { it.episodeCount }
+            if (episodeCount > total && episodeCount - total <= MAX_ONGOING_EXCESS_EPISODES) {
+                val refs = ArrayList<TmdbEpisodeRef>(episodeCount)
+                for (season in ordered) {
+                    for (episode in 1..season.episodeCount) refs.add(TmdbEpisodeRef(season.seasonNumber, episode))
+                }
+                val last = ordered.last()
+                for (episode in last.episodeCount + 1..last.episodeCount + (episodeCount - total)) {
+                    refs.add(TmdbEpisodeRef(last.seasonNumber, episode))
+                }
+                return refs
+            }
         }
         return null
     }

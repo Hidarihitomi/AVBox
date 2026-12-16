@@ -178,6 +178,8 @@ internal fun EpisodeRow(
                             name = ep.name?.takeIf { it.isNotBlank() } ?: (index + 1).toString(),
                             episodeNumber = episodeNumbers.getOrNull(index)?.takeIf { it > 0 } ?: (index + 1),
                             episode = episodeMeta?.getOrNull(index),
+                            // 单集缺剧照/剧照加载失败时用整剧海报兜底，不留空白块。
+                            coverUrl = info.pic,
                             selected = index == playIndex,
                             onClick = { host.onEpisodeClick(index) },
                             onDoubleClick = { host.onEpisodeDoubleClick(index) },
@@ -244,6 +246,7 @@ private fun EpisodeCard(
     coverUrl: String? = null,
 ) {
     val stillPath = episode?.stillPath.orEmpty()
+    var stillFailed by remember(stillPath) { mutableStateOf(false) }
     val title = episode?.name?.takeIf { it.isNotBlank() } ?: name
     Column(
         modifier = Modifier
@@ -265,11 +268,12 @@ private fun EpisodeCard(
                     },
                 ),
         ) {
-            if (stillPath.isNotEmpty()) {
+            if (stillPath.isNotEmpty() && !stillFailed) {
                 AsyncImage(
                     model = TmdbImages.stillUrl(stillPath),
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
+                    onError = { stillFailed = true },
                     modifier = Modifier.fillMaxSize(),
                 )
             } else if (!coverUrl.isNullOrBlank()) {

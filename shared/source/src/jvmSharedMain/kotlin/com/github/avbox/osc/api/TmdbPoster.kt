@@ -30,8 +30,10 @@ object TmdbPoster {
     private const val IMAGES_CACHE_PREFIX = "cache_tmdb_images_"
     private const val LOGOS_CACHE_PREFIX = "cache_tmdb_logos_"
     private const val DETAIL_CACHE_PREFIX = "cache_tmdb_detail2_"
-    private const val EPISODES_CACHE_PREFIX = "cache_tmdb_episodes2_"
-    private const val SEASON_CACHE_PREFIX = "cache_tmdb_season_"
+    // 与上游 1.4.3 一致升版：TmdbEpisode 新增 overview 后缓存格式变化，
+    // 同时作废旧版写入的不完整分集/季缓存（追更时 TMDB 未补齐就被永久缓存的那批）。
+    private const val EPISODES_CACHE_PREFIX = "cache_tmdb_episodes3_"
+    private const val SEASON_CACHE_PREFIX = "cache_tmdb_season2_"
     private const val STILLS_CACHE_PREFIX = "cache_tmdb_stills_"
     private const val PERSON_CACHE_PREFIX = "cache_tmdb_person_"
     private const val ALIAS_HIT_CACHE_PREFIX = "cache_tmdb_alias_"
@@ -39,6 +41,12 @@ object TmdbPoster {
     private const val MAX_ALIAS_CANDIDATES = 2
     private const val NEGATIVE_MARK = "-"
     private const val NEGATIVE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+    // 不完整正缓存（分集缺标题/剧照、空结果）只缓存 12 小时，过期后重新拉取，
+    // 避免追更时 TMDB 尚未补齐的数据被永久钉死；完整分集仍长期缓存。
+    private const val EXPIRY_PREFIX = "exp:"
+    private const val INCOMPLETE_TTL_MS = 12L * 60 * 60 * 1000
+    // detail 含各季集数，追更时会变，统一 24 小时过期后刷新（刷新失败回退旧值）。
+    private const val DETAIL_TTL_MS = 24L * 60 * 60 * 1000
     private const val BACKOFF_MS = 60_000L
     private const val MAX_MEMORY_ENTRIES = 512
     private const val MAX_CONCURRENT_REQUESTS = 4
@@ -251,13 +259,21 @@ object TmdbPoster {
     ): List<TmdbEpisode>? {
         if (episodeCount <= 0) return null
         val candidates = nameCandidates(name, altName)
+        var staleFallback: List<TmdbEpisode>? = null
         for (candidate in candidates) {
             val key = episodesKey(candidate, episodeCount, seasonHint, episodeNumbers) ?: continue
             val cachedRaw = readCached(key)
-            if (cachedRaw != null) return decodeEpisodesValue(cachedRaw)
+            if (cachedRaw != null) {
+                decodeEpisodesValue(cachedRaw)?.let { return it }
+                // 已过期：先尝试刷新，刷新失败再回退旧值，不让缩略图凭空消失。
+                if (staleFallback == null) {
+                    staleFallback = decodeEpisodesValue(cachedRaw, allowExpired = true)
+                }
+            }
             val resolved = resolveEpisodeMetaForName(candidate, year, episodeCount, seasonHint, episodeNumbers)
             if (resolved != null) return resolved
         }
+        if (staleFallback != null) return staleFallback
         AppLog.i("echo-tmdb episodes names=${candidates.joinToString("|")} count=$episodeCount")
         return null
     }
@@ -279,7 +295,7 @@ object TmdbPoster {
         }
         if (best.mediaType != TmdbApi.MEDIA_TV) {
             AppLog.i("echo-tmdb episodes movie=${best.id} count=$episodeCount thumbs=off")
-            writeCached(key, "[]")
+            writeCached(key, encodeEpisodesValue(emptyList(), System.currentTimeMillis()))
             return emptyList()
         }
         val detail = ensureDetail(best.mediaType, best.id)
@@ -308,8 +324,7 @@ object TmdbPoster {
         }
         val fold = TmdbApi.foldSegmentsPerEpisode(detail.seasons, episodeCount, seasonHint)
         AppLog.i("echo-tmdb episodes tv=${best.id} count=$episodeCount hint=$seasonHint fold=$fold byNumber=${byNumber != null}")
-        val encoded = gson.toJson(episodes, episodeListType)
-        writeCached(key, encoded)
+        writeCached(key, encodeEpisodesValue(episodes, System.currentTimeMillis()))
         return episodes
     }
 
@@ -482,10 +497,11 @@ object TmdbPoster {
         val key = detailKey(mediaType, id)
         val cachedRaw = readCached(key)
         if (cachedRaw != null) decodeDetailValue(cachedRaw)?.let { return it }
-        if (!isActive() || onBackoff()) return null
-        val raw = requestShared(key) { fetchDetail(mediaType, id) } ?: return null
-        writeCached(key, raw)
-        return decodeDetailValue(raw)
+        val stale = cachedRaw?.let { decodeDetailValue(it, allowExpired = true) }
+        if (!isActive() || onBackoff()) return stale
+        val raw = requestShared(key) { fetchDetail(mediaType, id) } ?: return stale
+        writeCached(key, encodeDetailValue(raw, System.currentTimeMillis()))
+        return decodeDetailValue(raw) ?: stale
     }
 
     private suspend fun ensureStills(mediaType: String, id: Int): List<String> {
@@ -511,25 +527,63 @@ object TmdbPoster {
     private suspend fun ensureSeason(tvId: Int, seasonNumber: Int): List<TmdbEpisode> {
         val key = seasonKey(tvId, seasonNumber)
         val cachedRaw = readCached(key)
-        if (cachedRaw != null) return decodeEpisodesValue(cachedRaw).orEmpty()
-        if (!isActive() || onBackoff()) return emptyList()
-        val raw = requestShared(key) { fetchSeason(tvId, seasonNumber) } ?: return emptyList()
+        if (cachedRaw != null) decodeEpisodesValue(cachedRaw)?.let { return it }
+        val stale = cachedRaw?.let { decodeEpisodesValue(it, allowExpired = true) }
+        if (!isActive() || onBackoff()) return stale.orEmpty()
+        val raw = requestShared(key) { fetchSeason(tvId, seasonNumber) } ?: return stale.orEmpty()
         writeCached(key, raw)
-        return decodeEpisodesValue(raw).orEmpty()
+        return decodeEpisodesValue(raw) ?: stale.orEmpty()
     }
 
-    internal fun decodeDetailValue(raw: String): TmdbDetail? = try {
-        gson.fromJson(raw, detailType)
-    } catch (e: Exception) {
-        AppLog.e("TmdbPoster", e)
-        null
+    internal fun encodeDetailValue(rawJson: String, now: Long): String =
+        EXPIRY_PREFIX + (now + DETAIL_TTL_MS) + ":" + rawJson
+
+    internal fun decodeDetailValue(
+        raw: String,
+        now: Long = System.currentTimeMillis(),
+        allowExpired: Boolean = false,
+    ): TmdbDetail? {
+        val body = unwrapExpiry(raw, now, allowExpired) ?: return null
+        return try {
+            gson.fromJson(body, detailType)
+        } catch (e: Exception) {
+            AppLog.e("TmdbPoster", e)
+            null
+        }
     }
 
-    internal fun decodeEpisodesValue(raw: String): List<TmdbEpisode>? = try {
-        gson.fromJson<List<TmdbEpisode>>(raw, episodeListType).orEmpty()
-    } catch (e: Exception) {
-        AppLog.e("TmdbPoster", e)
-        null
+    internal fun encodeEpisodesValue(episodes: List<TmdbEpisode>, now: Long): String {
+        val json = gson.toJson(episodes, episodeListType)
+        val complete = episodes.isNotEmpty() &&
+            episodes.all { it.name.isNotBlank() && it.stillPath.isNotBlank() }
+        return if (complete) json else EXPIRY_PREFIX + (now + INCOMPLETE_TTL_MS) + ":" + json
+    }
+
+    internal fun decodeEpisodesValue(
+        raw: String,
+        now: Long = System.currentTimeMillis(),
+        allowExpired: Boolean = false,
+    ): List<TmdbEpisode>? {
+        val body = unwrapExpiry(raw, now, allowExpired) ?: return null
+        return try {
+            // Gson 绕过构造器，旧格式缺字段时非空字段可能为 null，统一归一化。
+            gson.fromJson<List<TmdbEpisode>>(body, episodeListType).orEmpty().map {
+                TmdbEpisode(it.name.orEmpty(), it.stillPath.orEmpty(), it.overview.orEmpty())
+            }
+        } catch (e: Exception) {
+            AppLog.e("TmdbPoster", e)
+            null
+        }
+    }
+
+    private fun unwrapExpiry(raw: String, now: Long, allowExpired: Boolean): String? {
+        if (!raw.startsWith(EXPIRY_PREFIX)) return raw
+        val rest = raw.substring(EXPIRY_PREFIX.length)
+        val separator = rest.indexOf(':')
+        if (separator <= 0) return null
+        val expireAt = rest.substring(0, separator).toLongOrNull() ?: return null
+        if (expireAt <= now && !allowExpired) return null
+        return rest.substring(separator + 1)
     }
 
     internal fun decodePersonValue(raw: String): TmdbPerson? = try {
@@ -703,7 +757,7 @@ object TmdbPoster {
         try {
             val episodes = clientFactory().season(readApiKey(), readApiBase(), tvId, seasonNumber)
             AppLog.i("echo-tmdb season tv=$tvId s=$seasonNumber count=${episodes.size}")
-            gson.toJson(episodes, episodeListType)
+            encodeEpisodesValue(episodes, System.currentTimeMillis())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
