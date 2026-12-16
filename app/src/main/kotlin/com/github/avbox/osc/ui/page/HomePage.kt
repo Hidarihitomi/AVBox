@@ -416,7 +416,7 @@ fun HomePage(
                                         errorText = stringResource(Res.string.home_load_timeout),
                                         retryText = stringResource(Res.string.common_retry),
                                         errorIconRes = Res.drawable.ic_warning,
-                                        onRetry = { vm.loadHome() },
+                                        onRetry = { vm.retryHome() },
                                     )
                                 }
                             }

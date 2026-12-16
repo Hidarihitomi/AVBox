@@ -290,8 +290,37 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         _pageLoading.value = false
     }
 
+    /**
+     * 加载失败重试：当前订阅源被 BootGuard 禁用时，先启用订阅源（含其 jar）
+     * 再走启动重载（重新拉配置 + 加载 jar，Ready 后自动 loadHome）；
+     * 正常加载失败返回 false，由调用方走原重试逻辑。
+     */
+    private fun enableDisabledSubscribeAndReload(): Boolean {
+        val active = KV.get(KVKeys.API_URL, "")
+        val candidates = ArrayList<String>()
+        if (active.isNotEmpty()) candidates.add(active)
+        _subscribeItems.value
+            .filter { it.url == active || HistoryHelper.isApiLineSourceOf(it.url, active) }
+            .forEach { if (it.url !in candidates) candidates.add(it.url) }
+        val disabled = candidates.firstOrNull { BootGuard.isDisabledSource(it) } ?: return false
+        AppLog.i("echo--sort-retry-enable-disabled: url=$disabled")
+        BootGuard.enableSource(disabled)
+        refreshSubscribes()
+        _sortLoadFailed.value = false
+        _pageLoading.value = true
+        AppBootstrap.retry()
+        return true
+    }
+
+    /** 首页加载失败的重试入口（hero 错误态）。 */
+    fun retryHome() {
+        if (enableDisabledSubscribeAndReload()) return
+        loadHome()
+    }
+
     fun retryPartition(partition: HomePartitionUi) {
         if (partition.state != HomePartitionState.Error) return
+        if (enableDisabledSubscribeAndReload()) return
         listRetried.remove(partition.sort.id)
         _partitions.value = _partitions.value.map {
             if (it.sort.id == partition.sort.id) it.copy(state = HomePartitionState.Loading) else it
@@ -300,6 +329,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
     }
 
     fun retrySort() {
+        if (enableDisabledSubscribeAndReload()) return
         val key = loadingSourceKey ?: return
         AppLog.i("echo--sort-manual-retry: key=$key")
         _sortLoadFailed.value = false
