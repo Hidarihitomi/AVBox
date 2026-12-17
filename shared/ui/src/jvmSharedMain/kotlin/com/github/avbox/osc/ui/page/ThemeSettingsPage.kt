@@ -71,7 +71,7 @@ import com.github.avbox.osc.util.LiquidGlassSpec
 import com.github.avbox.osc.util.ThemeMode
 import com.github.avbox.osc.util.ThemeSource
 import com.github.avbox.shared.ui.resources.*
-import com.materialkolor.PaletteStyle
+import com.github.avbox.osc.ui.theme.PaletteStyle
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource

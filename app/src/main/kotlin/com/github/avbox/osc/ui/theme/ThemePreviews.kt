@@ -8,7 +8,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.github.avbox.osc.util.DefaultThemeSeedArgb
 import com.github.avbox.osc.util.ThemeMode
 import com.github.avbox.osc.util.ThemeSource
-import com.materialkolor.PaletteStyle
+import com.github.avbox.osc.ui.theme.PaletteStyle
 
 @Preview(name = "浅色", showBackground = true) // i18n: keep(IDE 预览名,不进应用)
 @Composable

@@ -3,7 +3,6 @@ package com.github.avbox.osc.ui.theme
 import com.github.avbox.osc.util.DefaultThemeSeedArgb
 import com.github.avbox.osc.util.ThemeMode
 import com.github.avbox.osc.util.ThemeSource
-import com.materialkolor.PaletteStyle
 
 data class ThemeConfig(
     val source: Int,

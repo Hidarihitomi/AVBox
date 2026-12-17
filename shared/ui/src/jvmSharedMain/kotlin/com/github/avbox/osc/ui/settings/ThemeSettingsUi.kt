@@ -1,6 +1,6 @@
 package com.github.avbox.osc.ui.settings
 
-import com.materialkolor.PaletteStyle
+import com.github.avbox.osc.ui.theme.PaletteStyle
 
 data class ThemeSettingsActions(
     val setSource: (Int) -> Unit = {},

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Miuix blur AAR 声明 minSdk 33；实际模糊由运行时能力判断，低版本自动回落。 -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />

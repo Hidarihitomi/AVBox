@@ -6,8 +6,19 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.github.avbox.osc.util.ThemeMode
 import com.github.avbox.osc.util.ThemeSource
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
+import com.materialkolor.dynamiccolor.DynamicColor
+import com.materialkolor.dynamiccolor.DynamicScheme
+import com.materialkolor.dynamiccolor.MaterialDynamicColors
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeContent
+import com.materialkolor.scheme.SchemeExpressive
+import com.materialkolor.scheme.SchemeFidelity
+import com.materialkolor.scheme.SchemeFruitSalad
+import com.materialkolor.scheme.SchemeMonochrome
+import com.materialkolor.scheme.SchemeNeutral
+import com.materialkolor.scheme.SchemeRainbow
+import com.materialkolor.scheme.SchemeTonalSpot
+import com.materialkolor.scheme.SchemeVibrant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -29,7 +40,7 @@ private val schemeCache = ConcurrentHashMap<Triple<Int, Boolean, PaletteStyle>, 
 
 fun customScheme(seedArgb: Int, isDark: Boolean, style: PaletteStyle): ColorScheme =
     schemeCache.getOrPut(Triple(seedArgb, isDark, style)) {
-        dynamicColorScheme(seedColor = Color(seedArgb), isDark = isDark, style = style)
+        buildColorScheme(seedArgb, isDark, style)
     }
 
 private val previewCache = ConcurrentHashMap<Pair<Int, PaletteStyle>, ColorScheme>()
@@ -38,7 +49,112 @@ suspend fun previewThemeScheme(seedArgb: Int, style: PaletteStyle): ColorScheme 
     previewCache[seedArgb to style]?.let { return it }
     return withContext(Dispatchers.Default) {
         previewCache.getOrPut(seedArgb to style) {
-            dynamicColorScheme(seedColor = Color(seedArgb), isDark = false, style = style)
+            buildColorScheme(seedArgb, isDark = false, style = style)
         }
+    }
+}
+
+/**
+ * 直接基于 material-color-utilities 6.x 生成 Material3 配色。
+ * 不再经过 material-kolor 5.0.1 的 dynamicColorScheme（其编译目标为 utilities 5.x，
+ * 与 Miuix 引入的 6.1.0 不兼容）。
+ */
+private fun buildColorScheme(seedArgb: Int, isDark: Boolean, style: PaletteStyle): ColorScheme {
+    val seed = Hct.fromInt(seedArgb)
+    val dynamicScheme: DynamicScheme = when (style) {
+        PaletteStyle.TonalSpot -> SchemeTonalSpot(seed, isDark, 0.0)
+        PaletteStyle.Neutral -> SchemeNeutral(seed, isDark, 0.0)
+        PaletteStyle.Vibrant -> SchemeVibrant(seed, isDark, 0.0)
+        PaletteStyle.Expressive -> SchemeExpressive(seed, isDark, 0.0)
+        PaletteStyle.Rainbow -> SchemeRainbow(seed, isDark, 0.0)
+        PaletteStyle.FruitSalad -> SchemeFruitSalad(seed, isDark, 0.0)
+        PaletteStyle.Monochrome -> SchemeMonochrome(seed, isDark, 0.0)
+        PaletteStyle.Fidelity -> SchemeFidelity(seed, isDark, 0.0)
+        PaletteStyle.Content -> SchemeContent(seed, isDark, 0.0)
+    }
+    return dynamicScheme.toColorScheme()
+}
+
+private fun DynamicScheme.toColorScheme(): ColorScheme {
+    val colors = MaterialDynamicColors()
+    fun DynamicColor.argb(): Color = Color(getArgb(this@toColorScheme))
+    return if (isDark) {
+        darkColorScheme(
+        primary = colors.primary.argb(),
+        onPrimary = colors.onPrimary.argb(),
+        primaryContainer = colors.primaryContainer.argb(),
+        onPrimaryContainer = colors.onPrimaryContainer.argb(),
+        inversePrimary = colors.inversePrimary.argb(),
+        secondary = colors.secondary.argb(),
+        onSecondary = colors.onSecondary.argb(),
+        secondaryContainer = colors.secondaryContainer.argb(),
+        onSecondaryContainer = colors.onSecondaryContainer.argb(),
+        tertiary = colors.tertiary.argb(),
+        onTertiary = colors.onTertiary.argb(),
+        tertiaryContainer = colors.tertiaryContainer.argb(),
+        onTertiaryContainer = colors.onTertiaryContainer.argb(),
+        background = colors.background.argb(),
+        onBackground = colors.onBackground.argb(),
+        surface = colors.surface.argb(),
+        onSurface = colors.onSurface.argb(),
+        surfaceVariant = colors.surfaceVariant.argb(),
+        onSurfaceVariant = colors.onSurfaceVariant.argb(),
+        surfaceTint = colors.surfaceTint.argb(),
+        inverseSurface = colors.inverseSurface.argb(),
+        inverseOnSurface = colors.inverseOnSurface.argb(),
+        error = colors.error.argb(),
+        onError = colors.onError.argb(),
+        errorContainer = colors.errorContainer.argb(),
+        onErrorContainer = colors.onErrorContainer.argb(),
+        outline = colors.outline.argb(),
+        outlineVariant = colors.outlineVariant.argb(),
+        scrim = colors.scrim.argb(),
+        surfaceBright = colors.surfaceBright.argb(),
+        surfaceDim = colors.surfaceDim.argb(),
+        surfaceContainer = colors.surfaceContainer.argb(),
+        surfaceContainerHigh = colors.surfaceContainerHigh.argb(),
+        surfaceContainerHighest = colors.surfaceContainerHighest.argb(),
+        surfaceContainerLow = colors.surfaceContainerLow.argb(),
+        surfaceContainerLowest = colors.surfaceContainerLowest.argb(),
+        )
+    } else {
+        lightColorScheme(
+        primary = colors.primary.argb(),
+        onPrimary = colors.onPrimary.argb(),
+        primaryContainer = colors.primaryContainer.argb(),
+        onPrimaryContainer = colors.onPrimaryContainer.argb(),
+        inversePrimary = colors.inversePrimary.argb(),
+        secondary = colors.secondary.argb(),
+        onSecondary = colors.onSecondary.argb(),
+        secondaryContainer = colors.secondaryContainer.argb(),
+        onSecondaryContainer = colors.onSecondaryContainer.argb(),
+        tertiary = colors.tertiary.argb(),
+        onTertiary = colors.onTertiary.argb(),
+        tertiaryContainer = colors.tertiaryContainer.argb(),
+        onTertiaryContainer = colors.onTertiaryContainer.argb(),
+        background = colors.background.argb(),
+        onBackground = colors.onBackground.argb(),
+        surface = colors.surface.argb(),
+        onSurface = colors.onSurface.argb(),
+        surfaceVariant = colors.surfaceVariant.argb(),
+        onSurfaceVariant = colors.onSurfaceVariant.argb(),
+        surfaceTint = colors.surfaceTint.argb(),
+        inverseSurface = colors.inverseSurface.argb(),
+        inverseOnSurface = colors.inverseOnSurface.argb(),
+        error = colors.error.argb(),
+        onError = colors.onError.argb(),
+        errorContainer = colors.errorContainer.argb(),
+        onErrorContainer = colors.onErrorContainer.argb(),
+        outline = colors.outline.argb(),
+        outlineVariant = colors.outlineVariant.argb(),
+        scrim = colors.scrim.argb(),
+        surfaceBright = colors.surfaceBright.argb(),
+        surfaceDim = colors.surfaceDim.argb(),
+        surfaceContainer = colors.surfaceContainer.argb(),
+        surfaceContainerHigh = colors.surfaceContainerHigh.argb(),
+        surfaceContainerHighest = colors.surfaceContainerHighest.argb(),
+        surfaceContainerLow = colors.surfaceContainerLow.argb(),
+        surfaceContainerLowest = colors.surfaceContainerLowest.argb(),
+        )
     }
 }

@@ -57,7 +57,7 @@ fun SettingsPageHost(contentPadding: PaddingValues = PaddingValues(0.dp)) {
     val historyIndex = searchSettings.historyNumIndex.coerceIn(0, historyLimitOptions.lastIndex)
     val historyLimitLabel = historyLimitOptions[historyIndex]
 
-    SettingsPage(
+    MiuixSettingsPage(
         ui = SettingsPageUi(
             versionName = versionName,
             appIcon = painterResource(R.drawable.ic_launcher_foreground),

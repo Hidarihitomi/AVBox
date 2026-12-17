@@ -18,7 +18,6 @@ import com.github.avbox.shared.ui.resources.theme_style_neutral
 import com.github.avbox.shared.ui.resources.theme_style_rainbow
 import com.github.avbox.shared.ui.resources.theme_style_tonal_spot
 import com.github.avbox.shared.ui.resources.theme_style_vibrant
-import com.materialkolor.PaletteStyle
 import org.jetbrains.compose.resources.StringResource
 
 val BlueSeedArgb: Int = 0xFF1B6EF3.toInt()

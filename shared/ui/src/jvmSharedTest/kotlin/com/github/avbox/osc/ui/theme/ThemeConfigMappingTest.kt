@@ -2,7 +2,7 @@ package com.github.avbox.osc.ui.theme
 
 import com.github.avbox.osc.util.ThemeMode
 import com.github.avbox.osc.util.ThemeSource
-import com.materialkolor.PaletteStyle
+import com.github.avbox.osc.ui.theme.PaletteStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

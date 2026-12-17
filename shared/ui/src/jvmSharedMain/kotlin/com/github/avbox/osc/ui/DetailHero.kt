@@ -130,7 +130,7 @@ import com.github.avbox.osc.util.TmdbImages
 import com.github.avbox.shared.ui.resources.*
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.materialkolor.PaletteStyle
+import com.github.avbox.osc.ui.theme.PaletteStyle
 import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
