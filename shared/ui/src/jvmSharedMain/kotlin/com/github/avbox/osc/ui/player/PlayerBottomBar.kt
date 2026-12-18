@@ -2,6 +2,7 @@ package com.github.avbox.osc.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -233,22 +234,49 @@ private fun PlayerActionRow(
             horizontalArrangement = Arrangement.spacedBy(playerDim(PlayerDims.VS_12)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TransportButton(
-                iconRes = Res.drawable.player_ic_menu_episodes,
-                contentDescription = stringResource(Res.string.detail_episodes),
-                box = actionBox,
-                iconSize = actionIcon,
+            PlayerTextButton(
+                text = stringResource(Res.string.player_time_start) +
+                    state.timeStartText.takeIf { it.isNotEmpty() }?.let { " $it" }.orEmpty(),
+                active = state.timeStartText.isNotEmpty(),
+                onClick = actions::onTimeStartClicked,
+                onLongClick = actions::onTimeStartLongClicked,
+            )
+            PlayerTextButton(
+                text = stringResource(Res.string.player_time_end) +
+                    state.timeEndText.takeIf { it.isNotEmpty() }?.let { " $it" }.orEmpty(),
+                active = state.timeEndText.isNotEmpty(),
+                onClick = actions::onTimeEndClicked,
+                onLongClick = actions::onTimeEndLongClicked,
+            )
+            PlayerTextButton(
+                text = stringResource(Res.string.detail_episodes),
                 onClick = actions::onEpisodeClicked,
             )
-            TransportButton(
-                iconRes = Res.drawable.player_ic_params,
-                contentDescription = stringResource(Res.string.player_menu_more),
-                box = actionBox,
-                iconSize = actionIcon,
+            PlayerTextButton(
+                text = stringResource(Res.string.player_menu_more),
                 onClick = actions::onParamsClicked,
             )
         }
     }
+}
+
+@Composable
+private fun PlayerTextButton(
+    text: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    active: Boolean = false,
+) {
+    Text(
+        text = text,
+        color = Color.White,
+        fontSize = playerTextSize(PlayerDims.TS_24),
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        modifier = Modifier
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = playerDim(PlayerDims.VS_8), vertical = playerDim(PlayerDims.VS_12)),
+    )
 }
 
 private const val TRANSPORT_COUNT = 5

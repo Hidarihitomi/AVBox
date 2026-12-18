@@ -1,8 +1,9 @@
 package com.github.avbox.osc.ui.page
 
+import com.github.avbox.osc.ui.theme.isDark
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,7 +58,7 @@ fun MiuixSettingsPage(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     showLive: Boolean = true,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = com.github.avbox.osc.ui.theme.LocalThemeConfig.current.isDark(com.github.avbox.osc.ui.theme.isSystemDarkTheme())
     MiuixTheme(colors = if (dark) darkColorScheme() else lightColorScheme()) {
         MiuixSettingsContent(ui, actions, contentPadding, showLive)
     }

@@ -112,8 +112,6 @@ private fun PlaybackParams(
         ParamsGroupDivider()
         ParamsSliderGroup(Res.string.player_params_speed, sheet.speed, Res.drawable.player_ic_params_speed)
         ParamsGroupDivider()
-        ParamsTimeGroup(sheet)
-        ParamsGroupDivider()
         ParamsChoiceGroup(Res.string.live_group_scale, sheet.scale, Res.drawable.player_ic_params_scale)
         ParamsGroupDivider()
         SheetButton(

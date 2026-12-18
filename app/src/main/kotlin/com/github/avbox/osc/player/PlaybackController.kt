@@ -166,6 +166,7 @@ class PlaybackController {
             return false
         }
         playerCfg = next
+        if (next.optInt("et", 0) > 0) st = st.copy(skipEndPending = true)
         val bridge = view
         if (bridge != null) {
             if (Looper.myLooper() == Looper.getMainLooper()) {

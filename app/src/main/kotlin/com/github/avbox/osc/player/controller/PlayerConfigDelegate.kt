@@ -249,16 +249,15 @@ internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
     fun markTimeStart() {
         val snapshot = host.progressSnapshot() ?: return
         val current = snapshot.positionMs
-        if (current > snapshot.durationMs / 2) return
-        setTimeMark("st", current / 1000)
+        setTimeMark("st", (current / 1000).coerceAtLeast(1))
     }
 
     fun markTimeEnd() {
         val snapshot = host.progressSnapshot() ?: return
         val current = snapshot.positionMs
         val duration = snapshot.durationMs
-        if (current < duration / 2) return
-        setTimeMark("et", (duration - current) / 1000)
+        if (duration <= 0) return
+        setTimeMark("et", ((duration - current) / 1000).coerceAtLeast(1))
     }
 
     fun setTimeMark(key: String, seconds: Int) {
