@@ -1,0 +1,166 @@
+name: Build and release Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: APK versionName
+        required: true
+        default: 1.4.0
+        type: string
+      version_code:
+        description: APK versionCode (increase for upgrades)
+        required: true
+        default: '47'
+        type: string
+      tag:
+        description: Release tag matching the source version
+        required: true
+        default: v1.4.0
+        type: string
+      publish:
+        description: Publish GitHub Release
+        default: true
+        type: boolean
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      version_code:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      publish:
+        required: true
+        type: boolean
+    secrets:
+      KEYSTORE_BASE64:
+        required: true
+      KEYSTORE_PASSWORD:
+        required: true
+      KEY_ALIAS:
+        required: true
+      KEY_PASSWORD:
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+      - name: Validate release parameters
+        env:
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ && ${#VERSION_CODE} -le 10 ]]
+          (( 10#$VERSION_CODE <= 2100000000 ))
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$TAG" == "v$VERSION" ]]
+          source_version=$(sed -n 's/^avboxVersion=//p' gradle.properties)
+          test "$VERSION" = "$source_version"
+          if [[ "$PUBLISH" == true ]]; then
+            ! git show-ref --verify --quiet "refs/tags/$TAG"
+            python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('custom/release-notes.md').read_text().splitlines()
+          assert lines and all(line.startswith('- ') for line in lines), 'Release notes must contain only module features'
+          assert not any('TODO' in line for line in lines), 'Fill module features before publishing'
+          PY
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0'
+      - name: Restore and verify release signing certificate
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source custom/config.env
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/avbox-release.p12"
+          actual=$(keytool -exportcert -keystore "$RUNNER_TEMP/avbox-release.p12" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | sha256sum | cut -d ' ' -f 1)
+          test "$actual" = "$CUSTOM_CERT_SHA256"
+          printf 'Verified signing certificate SHA-256: %s\n' "$actual"
+      - name: Build signed release
+        env:
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ORG_GRADLE_PROJECT_RELEASE_STORE_FILE="$RUNNER_TEMP/avbox-release.p12"
+          sh ./gradlew :app:assembleRelease --no-daemon --console=plain --max-workers=2 -PbuildPython="$(command -v python)" -PavboxVersion="$VERSION" -PavboxVersionCode="$VERSION_CODE"
+      - name: Verify APK signing certificate and version
+        env:
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source custom/config.env
+          apk=app/build/outputs/apk/release/AVBox_release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
+          python tools/custom-verify-cert.py "$RUNNER_TEMP/apk-signature.txt" "$CUSTOM_CERT_SHA256"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "versionCode='$VERSION_CODE' versionName='$VERSION'" "$RUNNER_TEMP/apk-badging.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AVBox-${{ inputs.tag }}-arm64-v8a
+          path: app/build/outputs/apk/release/AVBox_release.apk
+          if-no-files-found: error
+      - name: Publish release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$TAG" "$commit" -m "$VERSION"
+          git push origin "refs/tags/$TAG"
+          gh release create "$TAG" app/build/outputs/apk/release/AVBox_release.apk --verify-tag --title "AVBox $VERSION" --notes-file custom/release-notes.md
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/avbox-release.p12"
