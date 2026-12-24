@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.github.avbox.osc.ui.theme.controlAccent
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -82,19 +83,24 @@ import org.jetbrains.compose.resources.stringResource
 fun LayoutSwitchAction(
     selected: SearchLayout,
     onSelect: (SearchLayout) -> Unit,
+    trigger: (@Composable (onClick: () -> Unit) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        Icon(
-            painter = painterResource(Res.drawable.ic_more_vert),
-            contentDescription = stringResource(Res.string.search_result_layout),
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable { expanded = true }
-                .padding(4.dp)
-                .size(22.dp),
-        )
+        if (trigger != null) {
+            trigger { expanded = true }
+        } else {
+            Icon(
+                painter = painterResource(Res.drawable.ic_more_vert),
+                contentDescription = stringResource(Res.string.search_result_layout),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { expanded = true }
+                    .padding(4.dp)
+                    .size(22.dp),
+            )
+        }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -402,14 +408,14 @@ fun SearchRailItem(
     modifier: Modifier = Modifier,
 ) {
     val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        controlAccent().contentColor
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceBright,
+        color = if (selected) controlAccent().color else MaterialTheme.colorScheme.surfaceBright,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

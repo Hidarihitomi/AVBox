@@ -1,6 +1,6 @@
 package com.github.avbox.osc.boot
 
-import android.widget.Toast
+import com.github.avbox.osc.ui.platform.PlatformToast
 import com.github.catvod.Proxy
 import com.github.avbox.osc.R
 import com.github.avbox.osc.api.ApiConfig
@@ -308,9 +308,6 @@ object AppBootstrap {
 
     private fun toast(msg: String?) {
         if (msg.isNullOrEmpty()) return
-        val context = AppContextHolder.context() ?: return
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-        }
+        PlatformToast.show(msg)
     }
 }

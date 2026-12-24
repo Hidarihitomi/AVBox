@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.bean.Movie
-import com.github.avbox.osc.api.TmdbPoster
 import com.github.avbox.osc.bean.TMDB_SOURCE_KEY
 import com.github.avbox.osc.util.AppLog
 import com.github.avbox.shared.ui.resources.*
@@ -54,6 +53,7 @@ private const val HERO_SPOTLIGHT_PAGES_PER_SET = 100_000
 @Composable
 fun HeroSpotlight(
     videos: List<Movie.Video>,
+    resolvePoster: suspend (Movie.Video) -> String?,
     backdropColor: Color,
     onBackdropSeed: (Int?) -> Unit,
     onPosterPic: (String) -> Unit,
@@ -80,24 +80,18 @@ fun HeroSpotlight(
     val settledVideo = videos[settledPage % count]
     val settledPic = settledVideo.pic
     val heroSize = PosterSize.FULL
-    var resolvedTmdbPaths by remember(videos) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var resolvedTmdbPaths by remember(videos) { mutableStateOf<Map<Movie.Video, String>>(emptyMap()) }
     LaunchedEffect(videos) {
         videos.filter { it.sourceKey != TMDB_SOURCE_KEY && !it.name.isNullOrBlank() }
             .forEach { video ->
-                val key = video.name.orEmpty() + "|" + video.year
-                if (key !in resolvedTmdbPaths) {
-                    TmdbPoster.resolvePoster(video.name, video.year, video.en)
+                if (video !in resolvedTmdbPaths) {
+                    resolvePoster(video)
                         ?.takeIf { it.isNotEmpty() }
-                        ?.let { path -> resolvedTmdbPaths = resolvedTmdbPaths + (key to path) }
+                        ?.let { path -> resolvedTmdbPaths = resolvedTmdbPaths + (video to path) }
                 }
             }
     }
-    val settledTmdbPath = if (settledVideo.sourceKey == TMDB_SOURCE_KEY) {
-        null
-    } else {
-        resolvedTmdbPaths[settledVideo.name.orEmpty() + "|" + settledVideo.year]
-            ?: LocalTmdbPosterLookup.current(settledVideo.name, settledVideo.year, settledVideo.en)
-    }
+    val settledTmdbPath = resolvedTmdbPaths[settledVideo]
     val settledUrl = settledTmdbPath
         ?.takeIf { it.isNotEmpty() }
         ?.let { tmdbUrlOf(it, heroSize) }
@@ -158,9 +152,9 @@ fun HeroSpotlight(
                     size = heroSize,
                     year = video.year,
                     sourceKey = video.sourceKey,
-                    tmdbCacheOnly = true,
+                    tmdbCacheOnly = false,
                     altName = video.en,
-                    tmdbPath = resolvedTmdbPaths[video.name.orEmpty() + "|" + video.year],
+                    tmdbPath = resolvedTmdbPaths[video],
                     onImage = { image ->
                         val pic = video.pic
                         if (!HomeBackdrop.has(pic)) {

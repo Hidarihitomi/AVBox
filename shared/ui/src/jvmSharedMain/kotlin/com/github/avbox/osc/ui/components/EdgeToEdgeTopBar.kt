@@ -51,12 +51,27 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import org.jetbrains.compose.resources.DrawableResource
 
+class AppTopBarHost(
+    val scaffold: @Composable (
+        titleContent: @Composable () -> Unit,
+        navigationIcon: (@Composable () -> Unit)?,
+        actions: @Composable RowScope.() -> Unit,
+        containerColor: Color,
+        collapseEnabled: Boolean,
+        topBarStartInset: Dp,
+        topScrimEnabled: Boolean,
+        content: @Composable androidx.compose.foundation.layout.BoxScope.(Dp, Dp) -> Unit,
+    ) -> Unit,
+)
+
+val LocalAppTopBarHost = androidx.compose.runtime.staticCompositionLocalOf<AppTopBarHost?> { null }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppTopBarScaffold(
     titleContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = Color.Transparent,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     collapseEnabled: Boolean = true,
@@ -64,6 +79,10 @@ fun AppTopBarScaffold(
     topScrimEnabled: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.BoxScope.(topPadding: androidx.compose.ui.unit.Dp, bottomPadding: androidx.compose.ui.unit.Dp) -> Unit,
 ) {
+    LocalAppTopBarHost.current?.let { host ->
+        host.scaffold(titleContent, navigationIcon, actions, containerColor, collapseEnabled, topBarStartInset, topScrimEnabled, content)
+        return
+    }
     val scrollBehavior = if (collapseEnabled) {
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     } else {
@@ -174,7 +193,7 @@ fun TopBarActionBox(
 ) {
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(48.dp)
             .glassTopBarSurface(CircleShape, fallbackColor)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -183,7 +202,7 @@ fun TopBarActionBox(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(24.dp),
         )
     }
 }

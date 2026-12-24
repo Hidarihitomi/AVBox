@@ -1,6 +1,6 @@
 #coding=utf-8
 #!/usr/bin/python
-class Trigger():  # 元类 默认的元类 type
+class Trigger():
     @staticmethod
     def init(sp_obj,extend=""):
         sp_obj.init(extend)

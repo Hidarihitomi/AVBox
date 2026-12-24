@@ -120,8 +120,10 @@ class DetailActivity : BaseActivity(), PageHost {
         vm.initFromIntent(intent)
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.compose_view).setContent {
             AppThemeHost(manageStatusBarIcons = false) {
-                SheetHostScaffold {
-                    DetailScreen(activity = this, vm = vm)
+                com.github.avbox.osc.ui.components.CouiWindowBackdropHost {
+                    SheetHostScaffold {
+                        com.github.avbox.osc.ui.components.CouiSettingsPageBackground { DetailScreen(activity = this, vm = vm) }
+                    }
                 }
             }
         }
@@ -223,10 +225,8 @@ class DetailActivity : BaseActivity(), PageHost {
         return container
     }
 
-    /**
-     * 引擎里已经装着内容、但装的是别的影片时（典型场景：在影片 A 的音乐页返回首页，
-     * 再打开全新影片 B），不能直接复用，否则音乐页拿到的是 A 的海报与内容。
-     */
+    
+
     private fun engineOwnsDetailContent(): Boolean {
         val playing = PlaybackService.peek()?.controller()?.vod() ?: return false
         val info = vm.vodInfo ?: return false
@@ -235,8 +235,8 @@ class DetailActivity : BaseActivity(), PageHost {
 
     private fun contentMatches(playing: VodInfo, info: VodInfo): Boolean {
         if (playing.id != info.id) return false
-        // 首页复用同一播放器实例时 controller 的 sourceKey 可能取自上次会话，
-        // 因此只在本页确实用过该源时才要求源一致，避免把同一影片误判成新内容。
+
+
         val expectedSource = vm.firstsourceKey
         return expectedSource.isEmpty()
             || playing.sourceKey == expectedSource
@@ -286,7 +286,7 @@ class DetailActivity : BaseActivity(), PageHost {
             PlatformToast.show(getString(R.string.player_iso_music_unsupported))
             return
         }
-        // 先按纯音频启动，避免详情页这一帧就把视频解码器建起来（交接后无法回收）。
+
         prepareAudioOnlyForMusicPage()
         ensurePlaying()
         if (!handOffToMusicPlayer()) {
@@ -318,7 +318,7 @@ class DetailActivity : BaseActivity(), PageHost {
             restoreVideoAfterMusicPage()
             return false
         }
-        // 引擎里若还装着别的影片，先切到本页内容，避免音乐页显示上一部影片。
+
         val info = vm.vodInfo
         if (info != null && !contentMatches(playing, info)) {
             AppLog.i("echo-music handoff switch content: " + playing.id + " -> " + info.id)
@@ -357,7 +357,7 @@ class DetailActivity : BaseActivity(), PageHost {
 
     private var releaseEntryFrame: Runnable? = null
 
-    // 保留上一帧，直到窗口实际完成横屏布局。
+
     private fun waitForLandscapeFrame() {
         val decor = window.decorView
         if (decor.width > decor.height) return
@@ -377,14 +377,14 @@ class DetailActivity : BaseActivity(), PageHost {
         }
         releaseEntryFrame = release
         observer.addOnPreDrawListener(listener)
-        // 系统拒绝旋转时避免永久阻塞绘制。
+
         decor.postDelayed(release, 1200L)
     }
 
     private fun enterFullscreen() {
         val inline = enteredFromInline()
         val container = playContainer
-        // 加载时先请求横屏，尺寸就绪后再按实际视频方向校正。
+
         val knownPortrait = container != null &&
             (!inline || container.isPlaybackReady()) &&
             container.hasVideoSize() && container.isPortraitVideo()

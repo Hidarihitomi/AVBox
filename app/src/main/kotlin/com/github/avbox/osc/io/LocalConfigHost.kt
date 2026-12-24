@@ -12,7 +12,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import android.widget.Toast
+import com.github.avbox.osc.platform.toast.AndroidToast
 import androidx.activity.result.ActivityResultLauncher
 import com.github.avbox.osc.R
 import com.github.avbox.osc.util.AppLog
@@ -85,7 +85,7 @@ fun handleLocalConfigResult(activity: Activity, uri: Uri, onFinish: (Boolean) ->
                 return@onMain
             }
             if (result == null) {
-                Toast.makeText(activity, activity.getString(R.string.toast_local_config_read_failed), Toast.LENGTH_SHORT).show()
+                AndroidToast.show(activity.getString(R.string.toast_local_config_read_failed))
                 onFinish(false)
                 return@onMain
             }
@@ -112,7 +112,7 @@ fun handleLocalConfigResult(activity: Activity, uri: Uri, onFinish: (Boolean) ->
             } else {
                 activity.getString(R.string.toast_local_missing_files_all_files, result.missingRefs.size)
             }
-            Toast.makeText(activity, tip, Toast.LENGTH_LONG).show()
+            AndroidToast.show(tip, true)
             onFinish(true)
         }
     }
@@ -180,7 +180,7 @@ fun handleLocalSourceTreeResult(activity: Activity, tree: Uri?) {
         } else {
             R.string.toast_local_tree_denied
         }
-        Toast.makeText(activity, activity.getString(tip), Toast.LENGTH_LONG).show()
+        AndroidToast.show(activity.getString(tip), true)
         if (!api.isNullOrEmpty()) callback(name.orEmpty(), api)
         return
     }
@@ -197,11 +197,7 @@ fun handleLocalSourceTreeResult(activity: Activity, tree: Uri?) {
             if (activity.isFinishing || activity.isDestroyed) return@onMain
             AppLog.i("echo-local-src tree missing=" + missing.size + " of=" + refs.size)
             if (missing.isNotEmpty()) {
-                Toast.makeText(
-                    activity,
-                    activity.getString(R.string.toast_local_refs_missing, missing.size),
-                    Toast.LENGTH_LONG,
-                ).show()
+                AndroidToast.show(activity.getString(R.string.toast_local_refs_missing, missing.size), true)
             }
             if (!api.isNullOrEmpty()) callback(name.orEmpty(), api)
         }

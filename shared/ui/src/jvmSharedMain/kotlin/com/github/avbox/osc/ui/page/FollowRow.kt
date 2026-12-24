@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import com.github.avbox.osc.ui.theme.controlAccent
+import com.github.avbox.osc.ui.theme.LocalGlobalColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -211,7 +213,7 @@ fun FollowRow(
                     ((history?.playIndex ?: 0) + 1).coerceIn(1, total).toFloat() / total
                 }
                 val barProgress = playedPercent?.let { it / 100f } ?: episodeFraction ?: 0f
-                val barColor = MaterialTheme.colorScheme.primary
+                val barColor = controlAccent().color
                 val progressAnim = remember {
                     Animatable(if (progressEntered) barProgress else 0f)
                 }
@@ -249,7 +251,7 @@ fun FollowRow(
                         Text(
                             text = progressText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = barColor,
+                            color = (LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme).primary,
                         )
                     }
                 }

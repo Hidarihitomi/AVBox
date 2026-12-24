@@ -10,13 +10,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.github.avbox.osc.util.ThemeSource
 
 val LocalGlobalColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
 
 val LocalThemeConfig = staticCompositionLocalOf { DefaultThemeConfig }
+val LocalThemeAccent = staticCompositionLocalOf<ThemeAccent?> { null }
+val LocalDefaultControlAccent = staticCompositionLocalOf<ThemeAccent?> { null }
+
+internal fun resolveControlAccent(custom: ThemeAccent?, preset: ThemeAccent?, base: ColorScheme): ThemeAccent =
+    custom ?: preset ?: ThemeAccent(base.primary, base.onPrimary)
+
+@Composable
+fun controlAccent(): ThemeAccent = resolveControlAccent(
+    LocalThemeAccent.current,
+    LocalDefaultControlAccent.current,
+    LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme,
+)
 
 val LocalGlassConfig = staticCompositionLocalOf { DefaultGlassConfig }
+
+@Composable
+fun controlColorScheme(base: ColorScheme): ColorScheme {
+    val accent = LocalThemeAccent.current ?: LocalDefaultControlAccent.current ?: return base
+    return remember(base, accent) { base.withControlAccent(accent) }
+}
 
 @Composable
 fun AVBoxTheme(
@@ -26,9 +43,13 @@ fun AVBoxTheme(
     content: @Composable () -> Unit,
 ) {
     val darkTheme = config.isDark(isSystemDarkTheme())
-    val platformScheme = platformColorScheme(darkTheme, config.source != ThemeSource.CUSTOM)
-    val baseScheme = resolveThemeScheme(platformScheme, config, darkTheme)
-    val colorScheme = if (darkTheme && config.pureBlack) baseScheme.toPureBlack() else baseScheme
+    val platformScheme = platformColorScheme(darkTheme, enabled = true)
+    val colorScheme = remember(platformScheme, config.pureBlack, darkTheme) {
+        resolveThemeScheme(platformScheme, config, darkTheme)
+    }
+    val themeAccent = remember(config.source, config.seedArgb, config.style, darkTheme) {
+        resolveThemeAccent(config, darkTheme)
+    }
 
     if (manageStatusBarIcons) {
         PlatformThemeBars(isDark = darkTheme)
@@ -38,10 +59,11 @@ fun AVBoxTheme(
         LocalRippleConfiguration provides rememberRippleConfiguration(),
         LocalGlobalColorScheme provides colorScheme,
         LocalThemeConfig provides config,
+        LocalThemeAccent provides themeAccent,
         LocalGlassConfig provides glassConfig,
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = controlColorScheme(colorScheme),
             motionScheme = MotionScheme.expressive(),
             typography = AVBoxTypography,
             content = content,

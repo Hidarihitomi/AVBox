@@ -150,7 +150,7 @@ class DesktopNodeSource(
         entry.lastUsed = System.currentTimeMillis()
         val payload = http.get(entry.port, CATALOG_PATH, CATALOG_TIMEOUT_MS)
         if (payload.code != HTTP_OK) {
-            // 超时/网络抖动也会走到这里，不能凭一次失败就把版本判死（否则会被 .rejected 永久封版）
+
             AppLog.e(TAG, "node catalog failed: " + api + " code=" + payload.code, null)
             return null
         }
@@ -158,14 +158,14 @@ class DesktopNodeSource(
         return String(payload.body, Charsets.UTF_8)
     }
 
-    /** 首次成功响应后才认账；未认账的包一直保留上一版备份，便于回滚。 */
+     
     private fun acceptBundle(entry: Entry) {
         if (entry.accepted) return
         if (!artifacts.accept(entry.dir)) return
         entry.accepted = true
     }
 
-    /** 新包起不来时回滚：同一 md5 不再重下；只有真的恢复出上一版才允许立即重试。 */
+     
     private fun rollbackBundle(entry: Entry): Boolean {
         if (entry.rolledBack || !artifacts.isPending(entry.dir)) return false
         val restored = artifacts.rollback(entry.dir)
@@ -414,14 +414,14 @@ class DesktopNodeSource(
         return true
     }
 
-    /** 闲置后复用时才探活：明确连不上才算半死，端点不存在（非 bootstrap 源）按存活处理。 */
+     
     private fun healthy(entry: Entry): Boolean {
         if (System.currentTimeMillis() - entry.lastUsed < HEALTH_IDLE_MS) return true
         val state = http.health(entry.port, bridge?.bridgeToken.orEmpty(), HEALTH_TIMEOUT_MS)
         return state != DesktopNodeHealth.Unhealthy
     }
 
-    /** 传输失败自愈：重启进程并让调用方重试一次；entry 已被回收时不重启。 */
+     
     private fun recover(entry: Entry): Int = synchronized(entry.restartLock) {
         if (closed.get() || entries[entry.jsUrl] !== entry) return 0
         val port = try {

@@ -73,7 +73,7 @@ interface HighlightStyle {
     @Immutable
     data class Ambient(
         @param:FloatRange(from = 0.0, to = 1.0) val intensity: Float = 0.38f,
-        // fork 新增(上游硬编码 45°):45° 给出的是"右下受光",要"上亮下暗"须传 -90
+
         val angle: Float = 45f
     ) : HighlightStyle {
 

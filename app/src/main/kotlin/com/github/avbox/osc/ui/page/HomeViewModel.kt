@@ -51,6 +51,7 @@ import com.github.avbox.osc.data.CurrentSubscription
 import com.github.avbox.osc.data.settings.CategoryFilterStore
 import com.github.avbox.osc.data.AppGraph
 import com.github.avbox.osc.data.settings.HomeSettingsStore
+import com.github.avbox.osc.data.settings.HomeSourceOrderStore
 import com.github.avbox.osc.data.settings.SearchSettingsStore
 import com.github.avbox.osc.data.settings.UiSettingsStore
 import com.github.avbox.osc.ui.components.toVodInfo
@@ -63,6 +64,13 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
 
     override fun tmdbCachedPoster(name: String?, year: Int, altName: String?): String? =
         TmdbPoster.cachedPoster(name, year, altName)
+
+    private fun categoryOf(video: Movie.Video): String? =
+        if (video.tid > 0) _allSorts.value.firstOrNull { it.id == video.tid.toString() }?.name else null
+
+    override fun cachedVideoPoster(video: Movie.Video): String? = TmdbPoster.cachedHomePoster(video, categoryOf(video))
+
+    suspend fun resolveHomePoster(video: Movie.Video): String? = TmdbPoster.homePoster(video, categoryOf(video))
 
     private fun str(resId: Int, vararg args: Any): String {
         val context = AppContextHolder.context() ?: return ""
@@ -191,7 +199,8 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
                 reload()
             }
         }
-        _sources.value = ApiConfig.get().switchSourceBeanList()
+        filterCid = CurrentSubscription.cid()
+        _sources.value = HomeSourceOrderStore.restore(filterCid, defaultSourceOrder())
         _currentSource.value = ApiConfig.get().homeSourceBean()
         refreshSubscribes()
         scope.launch {
@@ -226,6 +235,19 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         loadHome()
     }
 
+    fun defaultSourceOrder(): List<SourceBean> = ApiConfig.get().switchSourceBeanList()
+
+    fun saveSourceOrder(ordered: List<SourceBean>) {
+        val current = _sources.value
+        if (filterCid != CurrentSubscription.cid()) return
+        if (ordered.size != current.size || ordered.toSet() != current.toSet()) return
+        val original = defaultSourceOrder()
+        if (original.size != current.size || original.toSet() != current.toSet()) return
+        if (ordered == original) HomeSourceOrderStore.reset(filterCid)
+        else if (ordered != current) HomeSourceOrderStore.save(filterCid, ordered)
+        _sources.value = ordered
+    }
+
     fun switchSource(bean: SourceBean) {
         AppLog.i("echo--sort-switch: key=${bean.key}")
         ApiConfig.get().setSourceBean(bean)
@@ -250,7 +272,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
 
     fun loadHome() {
         filterCid = CurrentSubscription.cid()
-        _sources.value = ApiConfig.get().switchSourceBeanList()
+        _sources.value = HomeSourceOrderStore.restore(filterCid, defaultSourceOrder())
         refreshSubscribes()
         val home = ApiConfig.get().homeSourceBean()
         loadingSourceKey = if (home.key.isNullOrEmpty()) null else home.key
@@ -290,11 +312,8 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         _pageLoading.value = false
     }
 
-    /**
-     * 加载失败重试：当前订阅源被 BootGuard 禁用时，先启用订阅源（含其 jar）
-     * 再走启动重载（重新拉配置 + 加载 jar，Ready 后自动 loadHome）；
-     * 正常加载失败返回 false，由调用方走原重试逻辑。
-     */
+    
+
     private fun enableDisabledSubscribeAndReload(): Boolean {
         val active = KV.get(KVKeys.API_URL, "")
         val candidates = ArrayList<String>()
@@ -312,7 +331,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         return true
     }
 
-    /** 首页加载失败的重试入口（hero 错误态）。 */
+     
     fun retryHome() {
         if (enableDisabledSubscribeAndReload()) return
         loadHome()

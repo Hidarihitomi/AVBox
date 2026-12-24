@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Composable 穿透门（ui_layer_gate）。
 
-口径（skill/review/refactor-plan-20261025.md §10）：
-- 判定对象 = 判定域内路径含 `ui/` 段、且内容含 `@Composable` 的 .kt / .java 文件；
-- 违规 = import `com.github.avbox.osc.{api,base,data,sourcedata,net}.*`；
-- 白名单按「被 import 的符号」判：`*ViewModel`（Composable 持有 VM 是常规形态）与 `AppBootstrap`
-  （presentation 全局状态，包归属待定）；`ui/` 下并无含 `@Composable` 的 `*ViewModel` 文件，
-  故文件名口径的白名单恒为空集，不作数；
-- 基线 `.tools/ui_layer_baseline.json` 只允许下调（`--update` 拒绝上调，新增文件即 FAIL）。
-
-用法：
-  python .tools/ui_layer_gate.py            # 校验（exit 0 = PASS）
-  python .tools/ui_layer_gate.py --detail   # 逐条打印
-  python .tools/ui_layer_gate.py --update   # 下调基线
-"""
 
 import argparse
 import json

@@ -66,14 +66,28 @@ fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
         mutableStateOf(if (d == 0) "0" else (d / 1000.0).toString())
     }
 
-    PlayerDialog(onDismiss = onDismiss) {
+    val resetSettings: () -> Unit = {
+        sheet.onReset()
+        val reset = sheet.settings()
+        sizeText = if (exo) reset.exoScale.toString() + "%" else reset.textSizeOr(autoSize).toString()
+        posText = if (reset.exoPosition == 0.0f) "0" else "${reset.exoPosition}%"
+        delayText = reset.timeDelay.let { if (it == 0) "0" else (it / 1000.0).toString() }
+    }
+    PlayerDialog(
+        onDismiss = onDismiss,
+        scrollSideContent = true,
+        sideHeader = {
+            PlayerSideHeader(stringResource(Res.string.subtitle_settings), stringResource(Res.string.theme_reset), resetSettings)
+        },
+    ) {
         val dismiss = LocalPlayerSheetDismiss.current
         val dismissThen = LocalPlayerSheetDismissThen.current
         SheetPanel(width = playerDim(PlayerDims.VS_640)) {
+            val side = LocalPlayerSidePanel.current
                 Column(
                     Modifier
                         .align(Alignment.CenterHorizontally)
-                        .width(playerDim(PlayerDims.VS_480))
+                        .then(if (side) Modifier.fillMaxWidth().padding(horizontal = playerDim(PlayerDims.VS_30)) else Modifier.width(playerDim(PlayerDims.VS_480)))
                         .padding(vertical = playerDim(PlayerDims.VS_30)),
                 ) {
                     if (sheet.hasInternal) {
@@ -155,20 +169,11 @@ fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
                             },
                             modifier = Modifier.width(playerDim(PlayerDims.VS_140)),
                         )
-                        SheetTextAction(
-                            text = stringResource(Res.string.theme_reset),
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = playerDim(PlayerDims.VS_10)),
-                            onClick = {
-                                sheet.onReset()
-                                val reset = sheet.settings()
-                                sizeText = if (exo) reset.exoScale.toString() + "%"
-                                else reset.textSizeOr(autoSize).toString()
-                                posText = if (reset.exoPosition == 0.0f) "0" else "${reset.exoPosition}%"
-                                delayText = reset.timeDelay.let { if (it == 0) "0" else (it / 1000.0).toString() }
-                            },
-                        )
+                        if (side) {
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            SheetTextAction(stringResource(Res.string.theme_reset), resetSettings, Modifier.weight(1f))
+                        }
                         SheetButton(
                             stringResource(if (exo) Res.string.subtitle_move_down else Res.string.subtitle_style_two),
                             onClick = {

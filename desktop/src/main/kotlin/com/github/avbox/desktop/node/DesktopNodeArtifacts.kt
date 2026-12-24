@@ -111,7 +111,7 @@ class DesktopNodeArtifacts(
         val usable = index.isFile && index.length() > 0
         val remoteIndex = fetchStamp(url.md5Url)
         val remoteConfig = url.configMd5Url?.let { fetchStamp(it) }
-        // 与 fongmi NodeBundle 对齐：index 与 config 两个指纹任一变化都视为新版本（config-only 更新也能拾取）
+
         val remote = remoteIndex?.let { composeVersion(it, remoteConfig) }
         val local = if (stamp.isFile) stamp.readText(Charsets.UTF_8).trim() else ""
         if (remote != null && remote.equals(rejectedVersion(dir), ignoreCase = true)) {
@@ -164,7 +164,7 @@ class DesktopNodeArtifacts(
 
     fun isPending(dir: File): Boolean = File(dir, PENDING_FILE).isFile
 
-    /** 首次请求成功后才认账：清 pending 与上一版备份，坏包才有回滚余地。 */
+     
     fun accept(dir: File): Boolean {
         if (!File(dir, PENDING_FILE).isFile) return false
         File(dir, PENDING_FILE).delete()
@@ -173,7 +173,7 @@ class DesktopNodeArtifacts(
         return true
     }
 
-    /** 返回是否真的恢复了上一版；没有上一版时宁可不留脚本，并把坏包 md5 记下来避免反复下载。 */
+     
     fun rollback(dir: File): Boolean {
         val pending = File(dir, PENDING_FILE)
         if (!pending.isFile) return false
@@ -205,7 +205,7 @@ class DesktopNodeArtifacts(
         return restorable
     }
 
-    /** 提交中途失败（文件被占用等）时把上一版搬回来，避免目录里没有可用脚本。 */
+     
     private fun restoreIndexIfMissing(dir: File) {
         val index = File(dir, INDEX_FILE)
         if (index.isFile) return
@@ -244,7 +244,7 @@ class DesktopNodeArtifacts(
 
     private fun commit(dir: File, version: String) {
         val previous = File(dir, PREVIOUS_DIR)
-        // 上次提交中途中断会留下可用的 previous：不能被这次更新清掉，否则回滚能力就没了
+
         val hasBackup = File(previous, INDEX_FILE).isFile
         if (!hasBackup) previous.deleteRecursively()
         val hadActive = File(dir, INDEX_FILE).isFile
@@ -477,13 +477,13 @@ class DesktopNodeArtifacts(
             null
         }
 
-        /** 启动节流用：直接拉远端 md5 指纹（不走实例 fetcher，便于宿主侧独立调用）。 */
+         
         internal fun remoteStamp(md5Url: String): String? {
             if (md5Url.isEmpty()) return null
             return parseStamp(download(md5Url))
         }
 
-        /** 节流用的远端复合版本：index md5 必选，config md5 可选；与 ensureRemote 落盘的 .stamp 同口径。 */
+         
         internal fun remoteVersion(url: DesktopNodeUrl): String? {
             val index = remoteStamp(url.md5Url) ?: return null
             val config = url.configMd5Url?.let { remoteStamp(it) }

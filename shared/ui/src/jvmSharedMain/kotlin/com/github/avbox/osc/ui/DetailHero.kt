@@ -1,6 +1,5 @@
 package com.github.avbox.osc.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -36,10 +35,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedContent
@@ -71,11 +68,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +90,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.github.avbox.osc.bean.VodInfo
 import com.github.avbox.osc.ui.platform.PlatformLoadingIndicator
-import com.github.avbox.osc.ui.platform.PlatformMorphButton
+import com.github.avbox.osc.ui.components.glassTopBarSurface
 import com.github.avbox.osc.ui.platform.PlatformStartedEffect
 import com.github.avbox.osc.ui.platform.PlatformToast
 import com.github.avbox.osc.ui.platform.statusBarInsetsIgnoringVisibility
@@ -109,6 +107,9 @@ import com.github.avbox.osc.ui.components.ImagePalette
 import com.github.avbox.osc.ui.components.LocalSheetDismiss
 import com.github.avbox.osc.ui.components.LocalSheetSlideFromEnd
 import com.github.avbox.osc.ui.components.LocalTopBarGlassBackdrop
+import com.github.avbox.osc.ui.components.LocalHeroGlassSourceModifier
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.github.avbox.osc.ui.components.PosterSize
 import com.github.avbox.osc.ui.components.SheetHeightFraction
 import com.github.avbox.osc.ui.components.TopBarActionBox
@@ -121,16 +122,13 @@ import com.github.avbox.osc.ui.components.heroPosterSize
 import com.github.avbox.osc.ui.components.tmdbUrlOf
 import com.github.avbox.osc.ui.page.TmdbPosterStyle
 import com.github.avbox.osc.ui.platform.navigationBarInsetsIgnoringVisibility
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
-import com.github.avbox.osc.ui.theme.customScheme
 import com.github.avbox.osc.ui.theme.isDark
 import com.github.avbox.osc.ui.theme.filterChipColors
 import com.github.avbox.osc.ui.theme.isSystemDarkTheme
 import com.github.avbox.osc.util.TmdbImages
 import com.github.avbox.shared.ui.resources.*
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.github.avbox.osc.ui.theme.PaletteStyle
 import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -145,7 +143,7 @@ private const val HERO_ROLL_INTERVAL_MS = 5000L
 
 
 
-/** hero 图片底部渐隐的关键点，飞行海报起始帧复用同一组停靠点以保证无缝接管。 */
+ 
 val DetailHeroFadeStops = arrayOf(
     0.75f to 0.05f,
     0.84f to 0.40f,
@@ -176,23 +174,16 @@ private val HeroLogoBottomPadding = 16.dp
 
 private val HeroPlayButtonHeight = 52.dp
 
-private val HeroPlayButtonMinWidth = 120.dp
+private val HeroPlayButtonMaxWidth = 240.dp
 
 private val HeroActionSpacing = 16.dp
 
 private val DetailActionGroupMaxWidth = 320.dp
 
-private val HeroButtonRowSpacing = 16.dp
+private val HeroButtonRowSpacing = 8.dp
 
 private val HeroRouteButtonSize = 52.dp
 
-@Composable
-private fun heroRouteButtonShape(): Shape = MaterialShapes.Cookie4Sided.toShape()
-
-@Composable
-private fun heroCollectButtonShape(): Shape = MaterialShapes.Sunny.toShape()
-
-private val HeroPlayRowSpacing = 12.dp
 
 private val HeroLogoHeight = 84.dp
 
@@ -351,7 +342,7 @@ internal fun DetailHero(
                         )
                     },
             ) {
-                Box(modifier = Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
+                Box(modifier = Modifier.fillMaxSize().then(LocalHeroGlassSourceModifier.current).layerBackdrop(glassBackdrop)) {
                     DetailHeroPoster(
                         state = state,
                         host = host,
@@ -425,6 +416,8 @@ internal fun DetailHero(
     }
 }
 
+val LocalDetailTitleModifier = androidx.compose.runtime.compositionLocalOf<Modifier?> { null }
+
 @Composable
 private fun DetailHeroTopActions(
     onBack: () -> Unit,
@@ -432,6 +425,8 @@ private fun DetailHeroTopActions(
     topInset: Dp = 0.dp,
     sourceCapsule: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val externalBar = LocalDetailTitleModifier.current != null
+    if (externalBar && sourceCapsule == null) return
     val actionTint = if (isTopBarGlassActive()) MaterialTheme.colorScheme.onSurface else Color.White
     Row(
         modifier = Modifier
@@ -440,13 +435,15 @@ private fun DetailHeroTopActions(
             .padding(start = 16.dp, end = 16.dp, top = 6.dp + topInset, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TopBarActionBox(
-            iconRes = Res.drawable.ic_arrow_left,
-            contentDescription = stringResource(Res.string.common_back),
-            onClick = onBack,
-            tint = actionTint,
-            fallbackColor = fallbackColor,
-        )
+        if (!externalBar) {
+            TopBarActionBox(
+                iconRes = Res.drawable.ic_arrow_left,
+                contentDescription = stringResource(Res.string.common_back),
+                onClick = onBack,
+                tint = actionTint,
+                fallbackColor = fallbackColor,
+            )
+        }
         if (sourceCapsule != null) {
             Spacer(Modifier.weight(1f))
             sourceCapsule()
@@ -474,11 +471,6 @@ private fun DetailHeroInfoBlock(
     modifier: Modifier = Modifier,
 ) {
     var lineSheetOpen by rememberSaveable { mutableStateOf(false) }
-    val darkTheme = LocalThemeConfig.current.isDark(isSystemDarkTheme()) || flat
-    val heroSeed = LocalDetailSeed.current ?: MaterialTheme.colorScheme.primary.toArgb()
-    val expressiveScheme = remember(heroSeed, darkTheme) {
-        customScheme(heroSeed, darkTheme, PaletteStyle.Expressive)
-    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -499,20 +491,50 @@ private fun DetailHeroInfoBlock(
             )
         }
         val playInteraction = remember { MutableInteractionSource() }
-        val routeShape = heroRouteButtonShape()
-        val collectShape = heroCollectButtonShape()
+        val playForeground = if (LocalThemeConfig.current.isDark(isSystemDarkTheme())) Color.White else Color.Black
+        val actionForeground = if (flat) Color.White else playForeground
+        val actionWidth = Modifier.widthIn(max = HeroPlayButtonMaxWidth).fillMaxWidth()
+        Row(
+            modifier = actionWidth.padding(top = HeroActionSpacing)
+                .height(HeroPlayButtonHeight)
+                .pressScale(playInteraction, PLAYER_PRESS_SCALE)
+                .clip(CircleShape)
+                .then(Modifier.glassTopBarSurface(CircleShape, MaterialTheme.colorScheme.surface))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.46f))
+                .clickable(
+                    interactionSource = playInteraction,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = onPlay,
+                ),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.player_ic_play),
+                contentDescription = null,
+                tint = playForeground,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(Res.string.common_play),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = playForeground,
+            )
+        }
         val hasLines = !info?.seriesFlags.isNullOrEmpty()
         val noLineText = stringResource(Res.string.detail_line_empty)
         Row(
-            modifier = Modifier.padding(top = HeroActionSpacing),
-            horizontalArrangement = Arrangement.spacedBy(HeroPlayRowSpacing),
+            modifier = actionWidth.padding(top = HeroButtonRowSpacing),
+            horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeroCircleButton(
+            HeroIconAction(
                 iconRes = Res.drawable.ic_detail_line,
                 contentDescription = stringResource(Res.string.detail_line),
-                tint = expressiveScheme.onSecondary,
-                shape = routeShape,
+                tint = actionForeground,
                 onClick = {
                     if (hasLines) {
                         lineSheetOpen = true
@@ -520,58 +542,22 @@ private fun DetailHeroInfoBlock(
                         PlatformToast.show(noLineText)
                     }
                 },
-                containerColor = expressiveScheme.secondary,
             )
-            PlatformMorphButton(
-                onClick = onPlay,
-                modifier = Modifier
-                    .widthIn(min = HeroPlayButtonMinWidth)
-                    .height(HeroPlayButtonHeight)
-                    .pressScale(playInteraction, PLAYER_PRESS_SCALE),
-                contentPadding = PaddingValues(0.dp),
-                interactionSource = playInteraction,
-            ) {
-                Image(
-                    painter = painterResource(Res.drawable.player_ic_play),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                    modifier = Modifier.size(26.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.common_play),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
+            if (LocalDetailMusicCast.current) {
+                HeroIconAction(Res.drawable.ic_detail_listen, stringResource(Res.string.detail_music_player), actionForeground, onMusic)
+                HeroIconAction(Res.drawable.ic_detail_cast, stringResource(Res.string.common_cast), actionForeground, onCast)
             }
-            HeroCircleButton(
-                iconRes = if (collected) Res.drawable.ic_tab_collect_filled else Res.drawable.ic_tab_collect,
+            HeroIconAction(Res.drawable.ic_tab_following, stringResource(Res.string.tab_following), actionForeground, onFollow)
+            HeroIconAction(
+                iconRes = Res.drawable.ic_tab_collect,
                 contentDescription = stringResource(
                     if (collected) Res.string.detail_uncollect else Res.string.detail_collect,
                 ),
-                tint = if (collected) {
-                    expressiveScheme.onSecondaryContainer
-                } else {
-                    expressiveScheme.onSecondary
-                },
-                shape = collectShape,
+                tint = actionForeground,
                 onClick = onCollect,
-                containerColor = if (collected) {
-                    expressiveScheme.secondaryContainer
-                } else {
-                    expressiveScheme.secondary
-                },
+                checked = collected,
             )
         }
-        DetailActionRow(
-            onMusic = onMusic,
-            onCast = onCast,
-            onFollow = onFollow,
-            modifier = Modifier.padding(top = HeroButtonRowSpacing),
-            containerColor = expressiveScheme.tertiary,
-            contentColor = expressiveScheme.onTertiary,
-        )
     }
     val lineInfo = info
     if (lineSheetOpen && lineInfo != null && !lineInfo.seriesFlags.isNullOrEmpty()) {
@@ -580,6 +566,30 @@ private fun DetailHeroInfoBlock(
             onSelect = onLineClick,
             onDismiss = { lineSheetOpen = false },
         )
+    }
+}
+
+@Composable
+private fun HeroIconAction(
+    iconRes: DrawableResource,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    checked: Boolean? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier.size(48.dp)
+            .pressScale(interaction, PLAYER_PRESS_SCALE)
+            .clip(CircleShape)
+            .semantics { if (checked != null) selected = checked }
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(iconRes), contentDescription, Modifier.size(25.dp), tint)
+        if (checked == true) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(14.dp, 2.dp).background(tint, CircleShape))
+        }
     }
 }
 
@@ -715,58 +725,24 @@ internal fun DetailActionRow(
     contentColor: Color = MaterialTheme.colorScheme.onTertiary,
 ) {
     val showMusicCast = LocalDetailMusicCast.current
-    if (!showMusicCast) {
-        Box(
-            modifier = modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            HeroCircleButton(
-                iconRes = Res.drawable.ic_tab_following,
-                contentDescription = stringResource(Res.string.tab_following),
-                tint = contentColor,
-                shape = CircleShape,
-                onClick = onFollow,
-                containerColor = containerColor,
-            )
+    val actionForeground = if (LocalThemeConfig.current.isDark(isSystemDarkTheme())) Color.White else Color.Black
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showMusicCast) {
+            HeroIconAction(Res.drawable.ic_detail_listen, stringResource(Res.string.detail_music_player), actionForeground, onMusic)
+            HeroIconAction(Res.drawable.ic_detail_cast, stringResource(Res.string.common_cast), actionForeground, onCast)
         }
-        return
+        HeroIconAction(Res.drawable.ic_tab_following, stringResource(Res.string.tab_following), actionForeground, onFollow)
     }
-    val actions = buildList {
-        add(
-            ConnectedActionItem(
-                iconRes = Res.drawable.ic_detail_music_player,
-                contentDescription = stringResource(Res.string.detail_music_player),
-                onClick = onMusic,
-            ),
-        )
-        add(
-            ConnectedActionItem(
-                iconRes = Res.drawable.ic_detail_cast,
-                contentDescription = stringResource(Res.string.common_cast),
-                onClick = onCast,
-            ),
-        )
-        add(
-            ConnectedActionItem(
-                iconRes = Res.drawable.ic_tab_following,
-                contentDescription = stringResource(Res.string.tab_following),
-                onClick = onFollow,
-            ),
-        )
-    }
-    ConnectedActionGroup(
-        items = actions,
-        modifier = modifier
-            .widthIn(max = DetailActionGroupMaxWidth)
-            .fillMaxWidth(0.6f),
-        containerColor = containerColor,
-        contentColor = contentColor,
-    )
 }
 
 @Composable
 private fun DetailHeroTitle(state: DetailUiState, host: DetailHost, title: String, altTitle: String?, year: Int,
                             widthFraction: Float, color: Color) {
+    val titleModifier = LocalDetailTitleModifier.current ?: Modifier
     val epoch by TmdbImages.configEpoch.collectAsState()
     LaunchedEffect(host, title, altTitle, year, epoch) {
         host.ensureTmdbLogo(title, altTitle, year)
@@ -782,12 +758,12 @@ private fun DetailHeroTitle(state: DetailUiState, host: DetailHost, title: Strin
     }
     val logo = logoPath
     if (logo == null) {
-        if (waitExpired) DetailHeroTitleText(title, color)
+        if (waitExpired) DetailHeroTitleText(title, color, titleModifier)
     } else if (logo.isEmpty()) {
-        DetailHeroTitleText(title, color)
+        DetailHeroTitleText(title, color, titleModifier)
     } else {
         Box(
-            modifier = Modifier
+            modifier = titleModifier
                 .fillMaxWidth(widthFraction)
                 .height(HeroLogoHeight),
             contentAlignment = Alignment.Center,
@@ -803,7 +779,7 @@ private fun DetailHeroTitle(state: DetailUiState, host: DetailHost, title: Strin
 }
 
 @Composable
-private fun DetailHeroTitleText(title: String, color: Color) {
+private fun DetailHeroTitleText(title: String, color: Color, modifier: Modifier) {
     Text(
         text = title,
         style = MaterialTheme.typography.headlineSmall,
@@ -812,7 +788,7 @@ private fun DetailHeroTitleText(title: String, color: Color) {
         textAlign = TextAlign.Center,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

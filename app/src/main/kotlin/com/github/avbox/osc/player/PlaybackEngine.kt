@@ -268,7 +268,7 @@ class PlaybackEngine(context: Context) : PlaybackHostApi, VideoCodecObserver {
 
     fun isReleased(): Boolean = released
 
-    /** 用户配置的渲染类型：1=SurfaceView，其余=TextureView（与 KernelConfigApplier.applyConfig 一致）。 */
+     
     private fun configuredRenderType(): Int = PlaybackSettingsStore.current.playRender
 
     fun attach(page: PlaybackPage) {

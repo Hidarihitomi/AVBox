@@ -1,7 +1,15 @@
 package com.github.avbox.osc.ui.player
 
+import com.github.avbox.osc.ui.theme.cardContainer
+
 import com.github.avbox.osc.ui.platform.PlatformBackHandler
 import com.github.avbox.osc.ui.components.HoistedBasicTextField
+import com.github.avbox.osc.ui.components.AVBoxBottomSheet
+import com.github.avbox.osc.ui.components.LocalSheetDismiss
+import com.github.avbox.osc.ui.components.LocalSheetDismissThen
+import com.github.avbox.shared.ui.resources.Res
+import com.github.avbox.shared.ui.resources.common_cancel
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -24,6 +32,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.material3.BottomSheetDefaults
@@ -73,12 +84,42 @@ val LocalPlayerSheetDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
 val LocalPlayerSheetDismissThen = staticCompositionLocalOf<(action: () -> Unit) -> Unit> { { it() } }
 
+internal val LocalPlayerDialogSlideFromEnd = staticCompositionLocalOf { false }
+
+val LocalPlayerSidePanel = staticCompositionLocalOf { false }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerDialog(
     onDismiss: () -> Unit,
+    slideFromEnd: Boolean = LocalPlayerDialogSlideFromEnd.current,
+    scrollSideContent: Boolean = false,
+    sideHeader: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    if (slideFromEnd) {
+        AVBoxBottomSheet(
+            onDismissRequest = onDismiss,
+            modifier = Modifier.imePadding(),
+            slideFromEnd = true,
+            isScrollable = scrollSideContent,
+            headerContent = sideHeader,
+        ) {
+            val dismissThen = LocalSheetDismissThen.current
+            CompositionLocalProvider(
+                LocalPlayerSidePanel provides true,
+                LocalPlayerSheetDismiss provides LocalSheetDismiss.current,
+                LocalPlayerSheetDismissThen provides { action ->
+                    dismissThen {
+                        onDismiss()
+                        action()
+                    }
+                },
+                content = content,
+            )
+        }
+        return
+    }
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
@@ -173,10 +214,14 @@ fun SheetPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalPlayerSidePanel.current) {
+        Column(modifier = modifier.fillMaxWidth(), content = content)
+        return
+    }
     Surface(
         modifier = modifier.width(width),
         shape = PanelShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
         shadowElevation = 6.dp,
     ) {
         Column(content = content)
@@ -212,7 +257,7 @@ fun SheetButton(
     val container = if (selected) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceBright
+        MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f)
     }
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -295,15 +340,54 @@ fun SheetHeaderRow(
     action: (@Composable () -> Unit)? = null,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = playerDim(PlayerDims.VS_30)),
+        modifier = modifier.fillMaxWidth().padding(horizontal = playerDim(PlayerDims.VS_30)),
         contentAlignment = Alignment.Center,
     ) {
         SheetTitle(title)
-        if (action != null) {
-            Box(Modifier.align(Alignment.CenterEnd)) { action() }
-        }
+        if (action != null) Box(Modifier.align(Alignment.CenterEnd)) { action() }
+    }
+}
+
+@Composable
+fun PlayerSideHeader(title: String, action: String, onAction: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PanelAction(stringResource(Res.string.common_cancel), LocalSheetDismiss.current, Modifier.weight(1f))
+        Text(
+            text = title,
+            modifier = Modifier.weight(2f),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        PanelAction(action, onAction, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun PanelAction(text: String, onClick: () -> Unit, modifier: Modifier) {
+    val foreground = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 5.dp)
+            .clip(CircleShape)
+            .background(foreground.copy(alpha = 0.09f))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 38.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = foreground,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -410,7 +494,7 @@ fun SheetInput(
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, ItemShape)
+            .background(MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f), ItemShape)
             .border(
                 if (focused) FocusStroke else 1.dp,
                 if (focused) {

@@ -10,6 +10,7 @@ data class TmdbSearchHit(
     val year: Int,
     val posterPath: String,
     val originalLanguage: String? = null,
+    val animation: Boolean? = null,
 )
 
 data class TmdbCastMember(

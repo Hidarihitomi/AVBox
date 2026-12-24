@@ -49,6 +49,7 @@ import com.github.avbox.osc.ui.components.motionFastSpatialSpec
 import com.github.avbox.osc.ui.components.mouseDragScroll
 import com.github.avbox.osc.ui.platform.ParseListSource
 import com.github.avbox.osc.ui.platform.screenOrientationLandscape
+import com.github.avbox.osc.ui.theme.LocalThemeAccent
 import com.github.avbox.osc.player.state.PlayerUiState
 import com.github.avbox.osc.util.PlayerTime.stringForTime
 import com.github.avbox.shared.ui.resources.*
@@ -313,6 +314,7 @@ private fun PlayerTransportRow(
                 box = box,
                 iconSize = sideIcon,
                 testTag = TRANSPORT_PLAY_PAUSE_TAG,
+                tint = LocalThemeAccent.current?.color,
                 onClick = actions::onPlayPauseClicked,
             )
             TransportButton(
@@ -348,6 +350,7 @@ private fun TransportButton(
     iconSize: Dp,
     onClick: () -> Unit,
     testTag: String? = null,
+    tint: Color? = null,
 ) {
     Box(
         Modifier.size(box),
@@ -356,6 +359,7 @@ private fun TransportButton(
         Image(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
+            colorFilter = tint?.let { ColorFilter.tint(it) },
             modifier = Modifier
                 .size(iconSize)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
@@ -419,7 +423,7 @@ private fun PreviewPlayPauseButton(state: PlayerUiState, actions: PlayerActions)
                 if (playing) Res.drawable.player_ic_pause else Res.drawable.player_ic_play
             ),
             contentDescription = stringResource(if (playing) Res.string.common_pause else Res.string.common_play),
-            colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.9f)),
+            colorFilter = ColorFilter.tint(LocalThemeAccent.current?.color ?: Color.White.copy(alpha = 0.9f)),
             modifier = Modifier
                 .size(22.dp)
                 .playerPressEffect(onTap = actions::onPlayPauseClicked),

@@ -105,10 +105,10 @@ object EpisodeMatcher {
         }
         val raw = name ?: return -1
         try {
-            // 先剥括号：治“[1.3GB]177 4K.mp4 [斗-罗-大陆！2]”尾部标记污染
+
             val stripped = parseEpisodeNumber(raw.replace(BRACKET_GROUP, ""))
             if (stripped >= 0) return stripped
-            // 括号里本身就是集号（【第10集】）时剥完就没了，回退到原文再解析一次
+
             return parseEpisodeNumber(raw)
         } catch (ignored: Exception) {
             AppLog.d("EpisodeMatcher", "episode number extract failed, name=$name")
@@ -139,10 +139,8 @@ object EpisodeMatcher {
 
     private val SIZE_TOKEN = Regex("\\d+(?:\\.\\d+)?\\s*(?:gb|mb|kb)")
 
-    /**
-     * 集号必须允许出现在串首（`177 4K.mp4`），否则会落到「拼接所有数字」的兜底，
-     * 尾部标记（`斗-罗-大陆！2`）的数字被拼进来变成 1772。
-     */
+    
+
     private val EPISODE_TOKEN = Pattern.compile("(?i)(?:^|ep|\\u7b2c|e|[-.\\s])\\s?(\\d{1,4})")
 
     private val DIGIT_RUN = Regex("\\d+")

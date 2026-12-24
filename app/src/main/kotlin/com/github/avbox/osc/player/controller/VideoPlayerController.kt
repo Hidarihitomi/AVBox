@@ -51,13 +51,8 @@ private const val LYRIC_PAD_H_MM = 5f
 
 private const val LYRIC_PAD_V_MM = 20f
 
-/**
- * 播放器控制器：纯 Kotlin 实现，不再继承 View。
- *
- * 整个 UI 树由 [composeHost] 这一个 ComposeView 承载；字幕 / 歌词 / media3 字幕这三个
- * 必须保留的原生 View 改由 Compose 的 AndroidView 桥接，见 [PlayerSurfaceHost]。
- * 因此控制器不再参与 View 树的 addView，挂载交给 [BasePlayerView.setVideoController]。
- */
+
+
 @Suppress("MemberVisibilityCanBePrivate")
 class VideoPlayerController(
     val context: Context,
@@ -77,10 +72,8 @@ class VideoPlayerController(
     val resources: Resources
         get() = context.resources
 
-    /**
-     * 由 Compose 宿主回填的尺寸。
-     * 手势层用它把滑动位移换算成进度 / 亮度 / 音量，替代原先 View.width / View.height。
-     */
+    
+
     internal var width: Int = 0
 
     internal var height: Int = 0
@@ -176,10 +169,8 @@ class VideoPlayerController(
     internal lateinit var exoSubtitleView: SubtitleView
         private set
 
-    /**
-     * 唯一的原生 View 宿主：内部 setContent 出整棵 Compose UI 树。
-     * 由 [controllerView] 交给 BasePlayerView 挂到播放器容器上。
-     */
+    
+
     internal lateinit var composeHost: ComposeView
         private set
 
@@ -251,14 +242,8 @@ class VideoPlayerController(
         initSubtitleInfo()
     }
 
-    /**
-     * 字幕 / 歌词 / media3 字幕只创建实例，不再 addView。
-     * 它们由 [PlayerSurfaceHost] 里的 AndroidView 负责挂载与摆放。
-     *
-     * 注意：layoutParams 必须在这里声明。AndroidView 的宿主是按子 View 自身的
-     * layoutParams 摆放的，若不声明则退化为 WRAP_CONTENT，单行字幕会贴左而不是居中、
-     * media3 字幕的底距定位也会失准。
-     */
+    
+
     private fun mmToPx(mm: Float): Int {
         val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_MM, mm, resources.displayMetrics)
         return if (px == 0f) 0 else px.roundToInt().coerceAtLeast(1)
@@ -310,7 +295,7 @@ class VideoPlayerController(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            // 替代原先 View.onDetachedFromWindow 的清理时机：宿主摘除即停掉所有 Handler 任务。
+
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) = Unit
 
@@ -324,7 +309,7 @@ class VideoPlayerController(
 
     override fun controllerView(): View = composeHost
 
-    /** Compose 宿主尺寸变化时回填，并同步横竖屏状态。 */
+     
     internal fun onHostSizeChanged(w: Int, h: Int) {
         width = w
         height = h
@@ -338,7 +323,7 @@ class VideoPlayerController(
         state.updateVideoRect(rect)
     }
 
-    /** 对应原 View.onDetachedFromWindow：宿主被摘除时清理挂起的回调。 */
+     
     internal fun onHostDetached() {
         uiHandler.removeCallbacks(progressRunnable)
         progressTicking = false

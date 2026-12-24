@@ -54,6 +54,7 @@ fun SearchIdleContent(
     onSearch: (String) -> Unit,
     onClearHistory: () -> Unit,
     onRemoveHistory: (String) -> Unit,
+    showSectionIcons: Boolean = true,
 ) {
     val focusManager = LocalFocusManager.current
     val effectsSpec = motionEffectsSpec<Float>()
@@ -76,8 +77,10 @@ fun SearchIdleContent(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SettingsIconBadge(Res.drawable.ic_search_history, stringResource(Res.string.search_history))
-                Spacer(modifier = Modifier.width(12.dp))
+                if (showSectionIcons) {
+                    SettingsIconBadge(Res.drawable.ic_search_history, stringResource(Res.string.search_history))
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
                 Text(
                     text = stringResource(Res.string.search_history),
                     style = MaterialTheme.typography.titleMedium,
@@ -159,8 +162,10 @@ fun SearchIdleContent(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SettingsIconBadge(Res.drawable.ic_hot_search, suggestTitle)
-                Spacer(modifier = Modifier.width(12.dp))
+                if (showSectionIcons || query.isNotBlank()) {
+                    SettingsIconBadge(Res.drawable.ic_hot_search, suggestTitle)
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
                 Text(
                     text = suggestTitle,
                     style = MaterialTheme.typography.titleMedium,

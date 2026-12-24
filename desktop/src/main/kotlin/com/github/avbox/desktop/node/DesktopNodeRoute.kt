@@ -1,9 +1,7 @@
 package com.github.avbox.desktop.node
 
-/**
- * 参考 fongmi 的 `node:` 声明式路由：`node:<bundleUrl>#<route>`。
- * route 形如 `/spider/<key>/3`，显式声明后不需要再探测版本形态。
- */
+
+
 class DesktopNodeRoute(
     val source: String,
     val path: String,

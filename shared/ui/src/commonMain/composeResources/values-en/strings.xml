@@ -91,6 +91,13 @@
     <string name="toast_danmu_not_found">No matching danmaku found</string>
 
     <string name="home_subscription_source">Subscriptions</string>
+    <string name="home_source_sort">Reorder</string>
+    <string name="home_source_move_up">Move up</string>
+    <string name="home_source_move_down">Move down</string>
+    <string name="home_source_move_first">Move to top</string>
+    <string name="home_source_move_last">Move to bottom</string>
+    <string name="home_source_move_to">Move to position</string>
+    <string name="home_source_position">Position (1–%1$d)</string>
     <string name="home_site_search_hint">Search site name or URL</string>
     <string name="home_site_search_empty">No matching sites</string>
     <string name="home_no_source">No subscription configured</string>
@@ -147,6 +154,7 @@
     <string name="common_invert_selection">Invert selection</string>
 
     <string name="player_menu_subtitle">Subtitle</string>
+    <string name="subtitle_settings">Subtitle settings</string>
     <string name="player_menu_audio_track">Audio</string>
     <string name="player_menu_video_track">Video</string>
     <string name="player_menu_danmu">Danmaku</string>
@@ -370,6 +378,9 @@
     <string name="time_ago_months">%1$d months ago</string>
 
     <string name="theme_color">Theme Color</string>
+    <string name="theme_seed_system">System</string>
+    <string name="theme_seed_custom">Custom</string>
+    <string name="theme_seed_current">Current: %1$s</string>
     <string name="theme_app_effects">App Effects</string>
     <string name="theme_liquid_glass">Liquid Glass</string>
     <string name="theme_liquid_glass_hint">Liquid Glass requires Android 13 or later</string>
@@ -497,6 +508,8 @@
     <string name="settings_about">About</string>
     <string name="settings_about_subtitle">View details</string>
     <string name="settings_about_version">Version v%1$s</string>
+    <string name="settings_about_fork">This is a fork of %1$s for personal use. I have adjusted some features, the interface, and interactions to suit my own habits and preferences.\n\nThis unofficial fork does not represent the views or development direction of the upstream project. Thank you to the original author and all contributors.</string>
+    <string name="settings_upstream_repo">Upstream repository</string>
     <string name="settings_about_disclaimer">This app only aggregates and displays content from the internet. It does not host, create, upload, store, or download any content, and accepts no donations, tips, or payments. It is provided for open-source learning purposes only; please uninstall it within 24 hours of installation.\n\nKeep the credits when redistributing\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
     <string name="settings_github">Visit GitHub Repository</string>
     <string name="settings_github_subtitle">Open the project source repository</string>

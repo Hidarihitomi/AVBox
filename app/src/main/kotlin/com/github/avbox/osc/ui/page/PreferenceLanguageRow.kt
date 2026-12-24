@@ -1,7 +1,5 @@
 package com.github.avbox.osc.ui.page
 
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,14 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
-import com.github.avbox.osc.ui.components.AVBoxAlertDialog
-import com.github.avbox.osc.ui.components.LocalSheetDismiss
-import com.github.avbox.osc.ui.components.LocalSheetDismissThen
-import com.github.avbox.osc.ui.components.SettingsOptionMenuRow
+import com.github.avbox.osc.ui.components.CouiBlurDialog
+import com.github.avbox.osc.ui.components.CouiChoiceOptionRow
 import com.github.avbox.osc.util.AppLanguage
 import com.github.avbox.osc.util.LanguageManager
 import com.github.avbox.osc.util.restartApp
 import com.github.avbox.shared.ui.resources.*
+import com.itos.coui.dialog.CouiDialogAction
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -29,45 +26,41 @@ fun PreferenceLanguageRow() {
     var pending by remember { mutableStateOf<AppLanguage?>(null) }
     var rollback by remember { mutableStateOf(AppLanguage.System) }
     var restarting by remember { mutableStateOf(false) }
-    SettingsOptionMenuRow(
+    CouiChoiceOptionRow(
         title = stringResource(Res.string.settings_language),
-        leadingIconRes = Res.drawable.ic_pref_language,
         valueText = stringResource(languageLabelRes(current)),
-        options = available.map { stringResource(languageLabelRes(it)) },
+        labels = available.map { stringResource(languageLabelRes(it)) },
         selectedIndex = available.indexOf(current),
-        onSelect = { idx ->
-            val target = available.getOrNull(idx)
-            if (target != null && target != current) {
-                rollback = current
-                LanguageManager.set(target)
-                pending = target
-            }
+        onSelected = { index ->
+            val target = available[index]
+            rollback = current
+            LanguageManager.set(target)
+            pending = target
         },
     )
-    val cancel = {
-        LanguageManager.set(rollback)
-        pending = null
-    }
-    pending?.let {
-        AVBoxAlertDialog(
-            onDismissRequest = cancel,
-            title = { Text(stringResource(Res.string.settings_language_restart_title)) },
-            text = { Text(stringResource(Res.string.settings_language_restart_message)) },
-            dismissButton = {
-                val dismissAnimated = LocalSheetDismiss.current
-                TextButton(onClick = { dismissAnimated() }) { Text(stringResource(Res.string.common_cancel)) }
+    CouiBlurDialog(
+        visible = pending != null,
+        title = stringResource(Res.string.settings_language_restart_title),
+        message = stringResource(Res.string.settings_language_restart_message),
+        confirmAction = CouiDialogAction(
+            text = stringResource(Res.string.common_confirm),
+            onClick = {
+                pending = null
+                restarting = true
             },
-            confirmButton = {
-                val dismissThen = LocalSheetDismissThen.current
-                TextButton(onClick = {
-                    dismissThen {
-                        pending = null
-                        restarting = true
-                    }
-                }) { Text(stringResource(Res.string.common_confirm)) }
+        ),
+        dismissAction = CouiDialogAction(
+            text = stringResource(Res.string.common_cancel),
+            onClick = {
+                LanguageManager.set(rollback)
+                pending = null
             },
-        )
-    }
+        ),
+        onDismissRequest = {
+            LanguageManager.set(rollback)
+            pending = null
+        },
+    )
     if (restarting) {
         LaunchedEffect(Unit) {
             withFrameNanos { }

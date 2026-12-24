@@ -406,7 +406,7 @@ class DesktopNodeArtifactsTest {
         val dir = requireNotNull(requireNotNull(artifacts.ensure(url)).parentFile)
         artifacts.accept(dir)
 
-        // 模拟上次提交中断：目录里已是新包、备份是更早的可用版、stamp 还是旧值、没有 pending
+
         File(dir, "index.js").writeText("v2", Charsets.UTF_8)
         File(dir, "previous").mkdirs()
         File(dir, "previous/index.js").writeText("v0", Charsets.UTF_8)

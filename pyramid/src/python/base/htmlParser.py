@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # File  : htmlParser.py
-# Author: DaShenHan&道长-----先苦后甜，任凭晚风拂柳颜------
+# Author: DaShenHan
 # Date  : 2022/8/25
-# upDate  : 2022/11/17 支持 -- 剔除元素 多个剔除
+
 
 import ujson
 from pyquery import PyQuery as pq
@@ -11,9 +11,9 @@ from urllib.parse import urljoin
 import re
 from jsonpath import jsonpath
 
-PARSE_CACHE = True  # 解析缓存
-NOADD_INDEX = ':eq|:lt|:gt|:first|:last|^body$|^#'  # 不自动加eq下标索引
-URLJOIN_ATTR = '(url|src|href|-original|-src|-play|-url)$'  # 需要自动urljoin的属性
+PARSE_CACHE = True
+NOADD_INDEX = ':eq|:lt|:gt|:first|:last|^body$|^#'
+URLJOIN_ATTR = '(url|src|href|-original|-src|-play|-url)$'
 
 
 class jsoup:
@@ -26,12 +26,7 @@ class jsoup:
         self.pdfa_doc = None
 
     def test(self, text: str, string: str):
-        """
-        正则判断字符串包含，模仿js的 //.test()
-        :param text:
-        :param string:
-        :return:
-        """
+        
         searchObj = re.search(rf'{text}', string, re.M | re.I)
         test_ret = True if searchObj else False
         return test_ret
@@ -41,19 +36,14 @@ class jsoup:
         return text.find(match) > -1
 
     def parseHikerToJq(self, parse, first=False):
-        """
-         海阔解析表达式转原生表达式,自动补eq,如果传了first就最后一个也取eq(0)
-        :param parse:
-        :param first:
-        :return:
-        """
+        
         if self.contains(parse, '&&'):
-            parse = parse.split('&&')  # 带&&的重新拼接
-            new_parses = []  # 构造新的解析表达式列表
+            parse = parse.split('&&')
+            new_parses = []
             for i in range(len(parse)):
-                ps = parse[i].split(' ')[-1]  # 如果分割&&后带空格就取最后一个元素
+                ps = parse[i].split(' ')[-1]
                 if not self.test(NOADD_INDEX, ps):
-                    if not first and i >= len(parse) - 1:  # 不传first且遇到最后一个,不用补eq(0)
+                    if not first and i >= len(parse) - 1:
                         new_parses.append(parse[i])
                     else:
                         new_parses.append(f'{parse[i]}:eq(0)')
@@ -61,21 +51,17 @@ class jsoup:
                     new_parses.append(parse[i])
             parse = ' '.join(new_parses)
         else:
-            ps = parse.split(' ')[-1]  # 如果带空格就取最后一个元素
+            ps = parse.split(' ')[-1]
             if not self.test(NOADD_INDEX, ps) and first:
                 parse = f'{parse}:eq(0)'
 
         return parse
 
     def getParseInfo(self, nparse):
-        """
-        根据传入的单规则获取 parse规则，索引位置,排除列表  -- 可以用于剔除元素,支持多个，按标签剔除，按id剔除等操作
-        :param nparse:
-        :return:
-        """
-        excludes = []  # 定义排除列表默认值为空
-        nparse_index = 0  # 定义位置索引默认值为0
-        nparse_rule = nparse  # 定义规则默认值为本身
+        
+        excludes = []
+        nparse_index = 0
+        nparse_rule = nparse
         if self.contains(nparse, ':eq'):
             nparse_rule = nparse.split(':eq')[0]
             nparse_pos = nparse.split(':eq')[1]
@@ -100,13 +86,7 @@ class jsoup:
         return nparse_rule, nparse_index, excludes
 
     def parseOneRule(self, doc, nparse, ret=None):
-        """
-        解析空格分割后的原生表达式中的一条记录,正确处理eq的索引，返回处理后的ret
-        :param doc: pq(html) load 后的pq对象
-        :param nparse: 当前单个解析表达式
-        :param ret: pd对象结果
-        :return:
-        """
+        
         nparse_rule, nparse_index, excludes = self.getParseInfo(nparse)
 
         if not ret:
@@ -121,14 +101,14 @@ class jsoup:
 
         if excludes and ret:
             # print(excludes)
-            ret = ret.clone()  # 克隆一个,免得直接remove会影响doc的缓存
+            ret = ret.clone()
             for exclude in excludes:
                 # ret.remove(exclude)
                 ret(exclude).remove()
         return ret
 
     def pdfa(self, html, parse: str):
-        # 看官方文档才能解决这个问题!!!
+
         # https://pyquery.readthedocs.io/en/latest/api.html
         if not all([html, parse]):
             return []
@@ -147,7 +127,7 @@ class jsoup:
         ret = None
         for nparse in parses:
             ret = self.parseOneRule(doc, nparse, ret)
-            if not ret:  # 可能循环取值后ret 对应eq取完无值了，pdfa直接返回空列表
+            if not ret:
                 return []
         res = [item.outerHtml() for item in ret.items()]
         return res
@@ -180,7 +160,7 @@ class jsoup:
         for nparse in parses:
             ret = self.parseOneRule(doc, nparse, ret)
             # print(nparse,ret)
-            if not ret:  # 可能循环取值后ret 对应eq取完无值了，pdfh直接返回空字符串
+            if not ret:
                 return ''
 
         if option:
@@ -263,11 +243,11 @@ class jsoup:
         # print(type(ret))
         # print(type(ret[0]))
         # print(len(ret))
-        # 先判长度再取 ret[0](2026-09-12 加固):当前锁定的 jsonpath 0.54 无命中返回 False(返回 list 时必非空),
-        # 所以不会越界;但换成无命中返回空 list 的实现(如 jsonpath-ng)就会 IndexError
+
+
         if isinstance(ret, list) and len(ret) == 1 and isinstance(ret[0], list):
-            # print('自动解包')
-            ret = ret[0]  # 自动解包
+
+            ret = ret[0]
         return ret or []
 
 

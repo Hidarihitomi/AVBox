@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -64,6 +65,8 @@ fun HistoryTab(
     onOpenItem: (VodInfo) -> Unit,
     navStart: Dp,
     navBottom: Dp,
+    topPadding: Dp = 12.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val nowMsState = rememberMinuteTickState()
     val effectsSpec = motionEffectsSpec<Float>()
@@ -96,12 +99,13 @@ fun HistoryTab(
                         contentPadding = PaddingValues(
                             start = 16.dp + navStart,
                             end = 16.dp,
-                            top = 12.dp,
+                            top = topPadding,
                             bottom = 8.dp + navBottom,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        if (header != null) item(key = "records_header", span = { GridItemSpan(maxLineSpan) }) { header() }
                         itemsIndexed(content.items, key = { index, _ -> itemKeys.getOrElse(index) { "__idx_$index" } }) { _, item ->
                             val itemKey = historyKey(item)
                             HistoryRow(

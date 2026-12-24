@@ -34,7 +34,7 @@ fun FollowingPageHost(active: Boolean, contentPadding: PaddingValues = PaddingVa
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
 
-    FollowingPage(
+    CouiFollowingPage(
         items = items,
         loading = loading,
         today = today,

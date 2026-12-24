@@ -36,13 +36,6 @@ kotlin {
             api(compose.materialIconsExtended)
             implementation(libs.compose.material.ripple)
             api(compose.components.resources)
-            api(libs.miuix.ui)
-            api(libs.miuix.blur)
-            api(libs.miuix.glass)
-            api(libs.miuix.preference)
-            api(libs.miuix.nav)
-            api(libs.miuix.material)
-            api(libs.miuix.icons.symbol)
         }
 
         androidMain.dependencies {

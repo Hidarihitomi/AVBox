@@ -1,37 +1,5 @@
 #!/usr/bin/env python3
-"""设置域分层门（settings_gate）。
 
-口径（skill/review/refactor-plan-20261123.md §3.2 三条不变量 / §5-P0）：
-  S1 UI 只读：判定域内路径含 `ui/` 段、且含 `@Composable` 的文件，出现设置对象符号
-     （`*SettingsState`、`*SettingsStore`）即命中（按行计数）。P3 完成后主题/玻璃已由
-     `ThemeSettingsStore` / `GlassSettingsStore` 接管；原过渡名（`AppThemeState` /
-     `LiquidGlassState`）与无后缀旧单例（`HomeSettings` / `MusicSettings` /
-     `Anime4kSettings`）已在仓库内清零，但符号集仍保留这 5 个旧名：通配符看不见它们，
-     保留是为了旧名回归时门禁不失明（2026-11-24 审查 P1-2）。
-     不含 `SettingsGroup`：`ui/components/SettingsGroup.kt` 已有同名卡片容器 Composable，
-     纳入符号集会把每个用卡片容器的页面误判成引用设置对象；P1 的状态容器在 shared/core
-     且为 `internal`，跨模块不可见，无需由本门禁拦截。
-  S2 单一写入口：判定域内除 `osc/data/settings/**`、`util/KVKeys.kt`（常量定义）、
-     `util/kv/KVKeySpec.kt`（类型登记）外，出现 `KVKeys.<设置键>` 即命中（按行计数）。
-     设置键名单从 `osc/data/settings/SettingsKeys.kt` 解析，逐个回查 `util/KVKeys.kt`
-     是否真有该常量：拼错会让判定口径静默缩小，按 FAIL 处理。反向校验：`data/settings`
-     内 store 的 `KV.put/delete(KVKeys.<键>)` 写点必须都在名单里，防止新增 store 键
-     未登记导致判定面静默缩小（只查写点，不查 `get`/`contains`，避免读非设置键被误判）。
-  S3 复杂键登记：设置键中带复杂类型证据者（`KV.get<T>` 泛型非标量，或
-     `KV.get(K, JsonArray())` 这类容器默认值）必须在 `KVKeySpec` 出现
-     `register(KVKeys.<键>`；无基线，直接 FAIL。
-- S1/S2 基线 `.tools/settings_baseline.json` 只允许下调（`--update` 拒绝上调，
-  新增命中文件即 FAIL），首冻加 `--accept-new`。
-- 口径扩容只能整体重冻：往 `SettingsKeys.ALL` 加键会扩大 S2 判定面，而 `--update` 拒绝上调，
-  故扩容需删 `settings_baseline.json` 后 `--update --accept-new` 重冻，并由人工记录前后数字
-  （2026-11-23 P0.5 补入 6 个原字面量键：s1 102→148、s2 188→200）。
-
-用法：
-  python .tools/settings_gate.py                        # 校验（exit 0 = PASS）
-  python .tools/settings_gate.py --detail               # 逐条打印
-  python .tools/settings_gate.py --update --accept-new  # 首冻基线
-  python .tools/settings_gate.py --update               # 下调基线
-"""
 
 import argparse
 import json

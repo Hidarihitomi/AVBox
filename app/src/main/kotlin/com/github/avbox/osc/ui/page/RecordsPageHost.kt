@@ -96,7 +96,7 @@ fun RecordsPageHost(contentPadding: PaddingValues = PaddingValues(0.dp)) {
         },
     )
 
-    RecordsPage(
+    CouiRecordsPage(
         state = state,
         actions = actions,
         contentPadding = contentPadding,

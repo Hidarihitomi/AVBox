@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""i18n 硬闸门（i18n_gate）。
 
-口径（skill/avbox-i18n-spec.md §7-A + 附录 B）：
-- 判定对象 = 判定域内代码投影里的字符串字面量，且字面量含 CJK 字符；
-  注释、字符字面量、`\\uXXXX` 转义写法不计（后者是历史登记的扫描盲区）。
-- ui 层（相对路径含 `ui/` 段）= 硬闸门，必须 0 处；
-- 非 ui 层 = 对照基线，只允许下调（按文件逐条比对，总数并列）；
-- 豁免：字面量起始行、上一行、跨行内部或其收尾的下一行带 `// i18n: keep`
-  （跨行调用常把 keep 写在收尾行）；日志上下文（LOG_HINT）整行豁免。
-
-用法：
-  python .tools/i18n_gate.py            # 校验（exit 0 = PASS）
-  python .tools/i18n_gate.py --detail   # 逐条打印
-  python .tools/i18n_gate.py --update   # 下调非 ui 基线（首冻加 --accept-new）
-"""
 
 import argparse
 import json

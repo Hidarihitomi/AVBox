@@ -27,8 +27,8 @@ data class ConnectedActionItem(
 fun ConnectedActionGroup(
     items: List<ConnectedActionItem>,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     checkedContainerColor: Color? = null,
     checkedContentColor: Color? = null,
 ) {

@@ -15,7 +15,7 @@ import java.util.LinkedHashMap
 import java.util.regex.Pattern
 
 object TxtSubscribe {
-    const val DEFAULT_GROUP_NAME = "直播" // i18n: keep(默认分组名数据值)
+    const val DEFAULT_GROUP_NAME = "直播" // i18n: keep
     private const val LEGACY_DEFAULT_GROUP_NAME = "Ungrouped"
     private val NAME_PATTERN = Pattern.compile(".*,(.+?)$")
     private val GROUP_PATTERN = Pattern.compile("group-title=\"(.*?)\"")

@@ -190,7 +190,7 @@ object DesktopRuntime {
             }
             return DesktopConfigStore.applyRefreshedBody(candidate.first, candidate.second)
         }
-        // 普通 JSON 订阅不适用（未变化/非远程）时，再试 node md5 订阅的 catalog 重建
+
         val nodeCandidate = DesktopConfigStore.fetchNodeCatalogChanged() ?: return false
         if (DesktopPlayer.isBusy()) {
             AppLog.i("$TAG node catalog auto refresh dropped: player busy during fetch")

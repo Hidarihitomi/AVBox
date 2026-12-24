@@ -1,5 +1,7 @@
 package com.github.avbox.osc.ui.components
 
+import com.github.avbox.osc.ui.theme.cardContainer
+
 import com.github.avbox.osc.ui.platform.PlatformBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -160,7 +162,7 @@ fun AVBoxOptionSheet(
     AVBoxBottomSheet(
         onDismissRequest = onDismissRequest,
         title = title,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
         modifier = modifier,
     ) {
         val dismissAnimated = LocalSheetDismiss.current
@@ -518,7 +520,7 @@ private fun SheetSurface(
                     fromEnd -> ContinuousSheetStart
                     else -> ContinuousSheetTop
                 },
-                color = containerColor ?: MaterialTheme.colorScheme.surfaceContainer,
+                color = containerColor ?: MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
             ) {
                 CompositionLocalProvider(
                     LocalSheetDismiss provides { dismiss() },

@@ -20,7 +20,7 @@ class ConfigParserTest {
 
     @Test
     fun trimJsonObject_keepsOnlyObjectBody() {
-        assertEquals("{\"a\":1}", ConfigParser.trimJsonObject("// 版权说明\n{\"a\":1}\n// 尾巴"))
+        assertEquals("{\"a\":1}", ConfigParser.trimJsonObject("
         assertEquals("{\"a\":1}", ConfigParser.trimJsonObject("  {\"a\":1}  "))
         assertEquals("没有花括号", ConfigParser.trimJsonObject("没有花括号"))
         assertEquals("", ConfigParser.trimJsonObject(null))
@@ -494,7 +494,7 @@ class ConfigParserTest {
         private val LOCAL = Supplier { "http://192.168.1.9:9978/" }
 
         private val NEVER = Supplier<String> {
-            throw AssertionError("非 clan://localhost/ 地址不应该去取本机服务基址")
+            throw AssertionError("非 clan:
         }
     }
 }

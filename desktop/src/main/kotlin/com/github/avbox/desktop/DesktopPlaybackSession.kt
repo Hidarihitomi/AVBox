@@ -341,7 +341,7 @@ internal class DesktopPlaybackSession(
         danmu.clear()
     }
 
-    /** node 源的 `getPlayInfo`：字段与 fongmi `NodePlayback.serializePlayInfo` 对齐。 */
+     
     internal fun nodePlayInfo(): JSONObject {
         val info = vod
         val series = info?.seriesMap?.get(info.playFlag)?.getOrNull(info.playIndex)

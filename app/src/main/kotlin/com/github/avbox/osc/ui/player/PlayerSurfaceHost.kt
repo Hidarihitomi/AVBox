@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import com.github.avbox.osc.player.controller.VideoPlayerController
 import com.github.avbox.osc.player.core.PlayState
 import com.github.avbox.osc.player.state.VideoRect
 import com.github.avbox.osc.ui.settings.AppThemeHost
+import com.github.avbox.osc.ui.components.CouiTrackList
 
 @Composable
 internal fun PlayerSurfaceHost(controller: VideoPlayerController) {
@@ -30,7 +32,7 @@ internal fun PlayerSurfaceHost(controller: VideoPlayerController) {
     )
     val videoRect = controller.state.videoRect
     val danmuAspect = if (videoRect.empty) 0f else videoRect.width.toFloat() / videoRect.height
-    AppThemeHost(manageStatusBarIcons = false) {
+    AppThemeHost(manageStatusBarIcons = false, hostToasts = false) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -66,26 +68,28 @@ internal fun PlayerSurfaceHost(controller: VideoPlayerController) {
                 factory = { adopt(controller.lyricView) },
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerOverlay(
-                state = controller.state,
-                actions = controller.actions,
-                decodeChoice = decodeChoice,
-                gestureHandler = controller.gestureHandler,
-                gestureSession = { w, h, sw, y ->
-                    controller.gestureActions.beginSession(w, h, sw, y)
-                },
-                onTapPending = { controller.onGestureTapPending() },
-                subtitleSheet = { sheet, onDismiss -> SubtitleSheet(sheet, onDismiss) },
-                subtitleSearchSheet = { sheet, onDismiss -> SubtitleSearchSheet(sheet, onDismiss) },
-            )
+            CompositionLocalProvider(LocalTrackChoiceList provides { labels, selected, onSelect ->
+                CouiTrackList(labels, selected, onSelect)
+            }) {
+                PlayerOverlay(
+                    state = controller.state,
+                    actions = controller.actions,
+                    decodeChoice = decodeChoice,
+                    gestureHandler = controller.gestureHandler,
+                    gestureSession = { w, h, sw, y ->
+                        controller.gestureActions.beginSession(w, h, sw, y)
+                    },
+                    onTapPending = { controller.onGestureTapPending() },
+                    subtitleSheet = { sheet, onDismiss -> SubtitleSheet(sheet, onDismiss) },
+                    subtitleSearchSheet = { sheet, onDismiss -> SubtitleSearchSheet(sheet, onDismiss) },
+                )
+            }
         }
     }
 }
 
-/**
- * AndroidView 会复用同一批 View 实例，重新挂载前先脱离旧 parent，
- * 否则抛 "The specified child already has a parent"。
- */
+
+
 private fun <T : View> adopt(view: T): T {
     (view.parent as? ViewGroup)?.removeView(view)
     return view

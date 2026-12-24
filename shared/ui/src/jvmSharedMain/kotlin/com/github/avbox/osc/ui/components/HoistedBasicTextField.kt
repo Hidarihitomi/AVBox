@@ -17,9 +17,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/**
- * 把外层持有的 String 状态桥接到 TextFieldState，供 state-based BasicTextField 使用。
- */
+
+
 @Composable
 fun HoistedBasicTextField(
     value: String,

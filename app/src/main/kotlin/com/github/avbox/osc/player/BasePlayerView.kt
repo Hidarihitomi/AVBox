@@ -484,7 +484,7 @@ open class BasePlayerView @JvmOverloads constructor(
         playController?.onVideoSizeCleared()
     }
 
-    /** 当前已下发给播放器的地址，用于判断播放器是否已完成内容切换。 */
+     
     val currentUrl: String?
         get() = playUrl
 
@@ -609,12 +609,8 @@ open class BasePlayerView @JvmOverloads constructor(
 
         fun startProgress()
 
-        /**
-         * 控制器挂载到播放器容器上的 View。
-         *
-         * 默认返回控制器自身（直播等仍以 View 实现的控制器无需覆写）；
-         * 纯 Compose 控制器本身不是 View，应覆写此方法返回其 ComposeView 宿主。
-         */
+        
+
         fun controllerView(): View? = this as? View
 
         fun onVideoRectChanged(left: Int, top: Int, width: Int, height: Int) = Unit

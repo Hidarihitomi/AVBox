@@ -94,8 +94,8 @@ class Spider(metaclass=ABCMeta):
             path = fileName
         else:
             path = os.path.join(_pluginDir(), f'{name}.py')
-        # 2026-09-12:同 app.loadFromDisk —— 原 load_module() 在 CPython 3.12 已移除,
-        # 且会复用同一 module 字典;改为每次加载新 module 对象并登记 sys.modules
+
+
         spec = spec_from_file_location(name, path)
         module = module_from_spec(spec)
         sys.modules[name] = module
@@ -136,11 +136,11 @@ class Spider(metaclass=ABCMeta):
     def _clean_header_value(self, value):
         cleaned = value.strip()
         if cleaned.startswith("<!DOCTYPE html>"):
-            cleaned = "DefaultValue"  # 根据需求替换为合适的默认值
+            cleaned = "DefaultValue"
         return cleaned
 
     def post(self, url, data=None, headers=None, cookies=None, params=None, json=None, timeout=15, verify=True, stream=False, allow_redirects=True):
-        # 如果 headers 不为 None，则对其进行预处理
+
         if headers:
             headers = {k: self._clean_header_value(v) for k, v in headers.items()}
 
@@ -188,7 +188,7 @@ class Spider(metaclass=ABCMeta):
                 try:
                     value = json.loads(value)
                 except Exception:
-                    # BugReview P3:非法 JSON 原直接抛异常致爬虫静默失败;清理坏数据后按无缓存处理
+
                     self.delCache(key)
                     return None
                 if type(value) == dict:
@@ -202,7 +202,7 @@ class Spider(metaclass=ABCMeta):
             return None
 
     def setCache(self, key, value):
-        # BugReview P3:value 为 None 时 len(value) 抛 TypeError,先归一为空串
+
         if value is None:
             value = ''
         if type(value) in [int, float]:

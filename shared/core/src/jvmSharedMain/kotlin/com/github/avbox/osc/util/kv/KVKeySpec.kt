@@ -184,6 +184,7 @@ class KVKeySpec : KVDecoder.TypeRegistry {
             })
             register(KVKeys.SOURCES_FOR_SEARCH, object : TypeToken<HashMap<String, HashMap<String, String>>>() {
             })
+            register(KVKeys.HOME_SOURCE_ORDER, object : TypeToken<HashMap<String, List<String>>>() {})
             register(KVKeys.CATEGORY_FILTER_SELECTIONS, object : TypeToken<HashMap<String, HashMap<String, String>>>() {
             })
             register(KVKeys.SOURCE_NAME_CACHE, object : TypeToken<HashMap<String, String>>() {

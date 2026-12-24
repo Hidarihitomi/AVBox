@@ -36,8 +36,8 @@ object HttpClients {
     const val DEFAULT_MILLISECONDS = 10000L
 
     private const val dnsConfigJson = ("["
-            + "{\"name\": \"腾讯\", \"url\": \"https://doh.pub/dns-query\"}," // i18n: keep(DNS 配置数据)
-            + "{\"name\": \"阿里\", \"url\": \"https://dns.alidns.com/dns-query\"}," // i18n: keep(DNS 配置数据)
+            + "{\"name\": \"腾讯\", \"url\": \"https://doh.pub/dns-query\"}," // i18n: keep
+            + "{\"name\": \"阿里\", \"url\": \"https://dns.alidns.com/dns-query\"}," // i18n: keep
             + "{\"name\": \"360\", \"url\": \"https://doh.360.cn/dns-query\"}"
             + "]")
 
@@ -177,7 +177,7 @@ object HttpClients {
         val merged = dohConfigArray()
 
         val list = ArrayList<String>()
-        list.add("关闭") // i18n: keep(DNS 选项索引锚点,显示由设置页映射资源)
+        list.add("关闭") // i18n: keep
         for (i in 0 until merged.size()) {
             val dnsConfig = merged.get(i).asJsonObject
             val name = if (dnsConfig.has("name")) dnsConfig.get("name").asString else "Unknown Name"
@@ -251,7 +251,7 @@ object HttpClients {
                     selector
                 }
                 val list = ArrayList<String>()
-                list.add("关闭") // i18n: keep(DNS 选项索引锚点,显示由设置页映射资源)
+                list.add("关闭") // i18n: keep
                 for (i in 0 until jsonArray.size()) {
                     val dnsConfig = jsonArray.get(i).asJsonObject
                     val name = if (dnsConfig.has("name")) dnsConfig.get("name").asString else "Unknown Name"

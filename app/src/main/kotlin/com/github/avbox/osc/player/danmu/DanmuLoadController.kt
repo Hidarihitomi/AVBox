@@ -171,7 +171,7 @@ class DanmuLoadController(private val controller: PlayerControlApi?) {
             if (seq != loadSeq.get()) return@execute
             val parsed = DanmuParser.parseXml(text)
             if (seq != loadSeq.get()) return@execute
-            AppLog.i("echo-danmu parsed count: " + parsed.size)
+            AppLog.i("echo-danmu parsed count: " + parsed.size + " first: " + (parsed.firstOrNull()?.text ?: ""))
             handler.post {
                 if (seq != loadSeq.get()) return@post
                 if (retryPlaceholderLoad(seq, danmu, text, parsed.size)) return@post

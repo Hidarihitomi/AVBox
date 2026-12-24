@@ -36,6 +36,8 @@ import com.github.avbox.osc.ui.platform.PlatformToast
 import com.github.avbox.osc.ui.platform.platformSmallestWidthDp
 import com.github.avbox.osc.ui.platform.screenHeightDp
 import com.github.avbox.osc.ui.platform.screenWidthDp
+import com.github.avbox.osc.ui.theme.DefaultPaletteStyle
+import com.github.avbox.osc.ui.theme.DefaultThemeConfig
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
 import com.github.avbox.osc.ui.theme.customScheme
 import com.github.avbox.osc.ui.theme.isDark
@@ -120,10 +122,10 @@ internal fun DesktopDetailPage(
     LaunchedEffect(lightContent) { reportTitleBarTone.value(lightContent) }
     val themeConfig = LocalThemeConfig.current
     val darkTheme = themeConfig.isDark(isSystemInDarkTheme()) || flatHero
-    val schemeSeed = backdropSeed ?: if (flatHero) themeConfig.seedArgb else null
+    val schemeSeed = backdropSeed ?: DefaultThemeConfig.seedArgb.takeIf { flatHero }
     val colorScheme = schemeSeed?.let { argb ->
         remember(argb, darkTheme) {
-            customScheme(argb, darkTheme, themeConfig.style)
+            customScheme(argb, darkTheme, DefaultPaletteStyle)
         }
     } ?: MaterialTheme.colorScheme
     MaterialTheme(colorScheme = colorScheme) {

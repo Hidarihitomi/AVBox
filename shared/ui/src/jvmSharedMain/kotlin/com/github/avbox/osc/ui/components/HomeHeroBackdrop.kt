@@ -23,7 +23,7 @@ private const val HOME_HERO_BACKDROP_TOP_SCRIM = 0.42f
 
 private const val HOME_HERO_BACKDROP_MIN_SCRIM = 0.44f
 
-private val HomeHeroBackdropBlurRadius = 24.dp
+private val HomeHeroBackdropBlurRadius = 12.dp
 
 private val HomeHeroBackdropRevealStops = arrayOf(
     0.33f to 0.64f,

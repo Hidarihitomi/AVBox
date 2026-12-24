@@ -469,7 +469,7 @@ class JsSpiderCore {
 
     private fun preloadTemplate() {
         try {
-            // i18n: keep(R4:模板.js import 语句)
+            // i18n: keep
             val template = "import tpl from '模板.js';\n" +
                     "globalThis.muban = tpl.muban;\n" +
                     "globalThis.getMubans = tpl.getMubans;"

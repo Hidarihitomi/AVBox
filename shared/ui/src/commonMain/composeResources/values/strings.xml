@@ -91,6 +91,13 @@
     <string name="toast_danmu_not_found">未查询到匹配弹幕</string>
 
     <string name="home_subscription_source">订阅源</string>
+    <string name="home_source_sort">排序</string>
+    <string name="home_source_move_up">上移</string>
+    <string name="home_source_move_down">下移</string>
+    <string name="home_source_move_first">置顶</string>
+    <string name="home_source_move_last">置底</string>
+    <string name="home_source_move_to">移动到指定位置</string>
+    <string name="home_source_position">位置（1–%1$d）</string>
     <string name="home_site_search_hint">搜索站点名称或地址</string>
     <string name="home_site_search_empty">没有匹配的站点</string>
     <string name="home_no_source">尚未配置订阅接口</string>
@@ -147,6 +154,7 @@
     <string name="common_invert_selection">反选</string>
 
     <string name="player_menu_subtitle">字幕</string>
+    <string name="subtitle_settings">字幕设置</string>
     <string name="player_menu_audio_track">音轨</string>
     <string name="player_menu_video_track">视轨</string>
     <string name="player_menu_danmu">弹幕</string>
@@ -370,6 +378,9 @@
     <string name="time_ago_months">%1$d 个月前</string>
 
     <string name="theme_color">主题颜色</string>
+    <string name="theme_seed_system">系统取色</string>
+    <string name="theme_seed_custom">自定义</string>
+    <string name="theme_seed_current">当前：%1$s</string>
     <string name="theme_app_effects">应用效果</string>
     <string name="theme_liquid_glass">液态玻璃效果</string>
     <string name="theme_liquid_glass_hint">Android 13 及以上支持液态玻璃</string>
@@ -497,6 +508,8 @@
     <string name="settings_about">关于</string>
     <string name="settings_about_subtitle">查看详细信息</string>
     <string name="settings_about_version">版本 v%1$s</string>
+    <string name="settings_about_fork">本项目 Fork 自 %1$s，仅出于个人使用习惯与审美偏好，对部分功能、界面及交互进行调整，供个人自用。\n\n本分支为非官方修改版本，不代表上游项目的立场或开发方向。感谢原作者及所有贡献者的付出。</string>
+    <string name="settings_upstream_repo">上游仓库</string>
     <string name="settings_about_disclaimer">本软件只提供聚合展示功能，所有资源均来自互联网，软件不参与任何内置、制作、上传、储存、下载等内容，软件仅供开源学习参考，请于安装后24小时内删除。\n\n打包分发请保留出处\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
     <string name="settings_github">访问 GitHub 仓库</string>
     <string name="settings_github_subtitle">访问项目源代码仓库</string>

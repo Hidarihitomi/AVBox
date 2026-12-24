@@ -4,9 +4,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.avbox.osc.ui.components.CouiBarIconButton
+import com.github.avbox.osc.ui.components.CouiCollapsingListScaffold
+import com.github.avbox.shared.ui.resources.settings_config_manage
+import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.ui.ConfigManageActivity
+import com.itos.coui.icon.Icon as CouiIcon
+import com.itos.coui.segmentbutton.SegmentedControl
+import com.github.avbox.osc.ui.components.CouiThemeSwitch
+import com.itos.coui.theme.CouiTheme
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import com.github.avbox.shared.ui.resources.Res
+import com.github.avbox.shared.ui.resources.common_live
+import com.github.avbox.shared.ui.resources.common_tmdb
+import com.github.avbox.shared.ui.resources.common_vod
 
 @Composable
 fun ConfigManageScreenHost(onNavigateBack: () -> Unit) {
@@ -67,5 +82,42 @@ fun ConfigManageScreenHost(onNavigateBack: () -> Unit) {
             },
         ),
         onNavigateBack = onNavigateBack,
+        topBarScaffold = { _, navigation, actions, content ->
+            CouiCollapsingListScaffold(
+                title = stringResource(Res.string.settings_config_manage),
+                navigationIcon = navigation,
+                actions = actions,
+            ) { topPad -> content(topPad, 0.dp) }
+        },
+        topBarIconButton = { iconRes, description, onClick ->
+            CouiBarIconButton(onClick = onClick) {
+                CouiIcon(
+                    painter = painterResource(iconRes),
+                    contentDescription = description,
+                    tint = CouiTheme.colorScheme.onSurface,
+                )
+            }
+        },
+        modeSelector = { modifier, selected, showLive, onSelected ->
+            val modes = buildList {
+                add(com.github.avbox.osc.ui.page.ConfigMode.Vod)
+                add(com.github.avbox.osc.ui.page.ConfigMode.Tmdb)
+                if (showLive) add(com.github.avbox.osc.ui.page.ConfigMode.Live)
+            }
+            val labels = buildList {
+                add(stringResource(Res.string.common_vod))
+                add(stringResource(Res.string.common_tmdb))
+                if (showLive) add(stringResource(Res.string.common_live))
+            }
+            SegmentedControl(
+                modifier = modifier,
+                labels = labels,
+                selectedIndex = modes.indexOf(selected).coerceAtLeast(0),
+                onSelected = { index -> modes.getOrNull(index)?.let(onSelected) },
+            )
+        },
+        sourceSwitch = { checked, onCheckedChange ->
+            CouiThemeSwitch(checked = checked, onCheckedChange = onCheckedChange)
+        },
     )
 }

@@ -8,12 +8,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.avbox.osc.R
 import com.github.avbox.osc.ui.base.BaseActivity
 import com.github.avbox.osc.ui.components.SheetHostScaffold
-import com.github.avbox.osc.ui.page.PlaySettingsScreen
+import com.github.avbox.osc.ui.page.CouiPlaySettingsScreen
 import com.github.avbox.osc.ui.page.PlaySettingsViewModel
 import com.github.avbox.osc.ui.page.PreferenceLanguageRow
-import com.github.avbox.osc.ui.page.PreferenceSettingsScreen
+import com.github.avbox.osc.ui.page.CouiPreferenceSettingsScreen
 import com.github.avbox.osc.ui.page.PreferenceSettingsViewModel
-import com.github.avbox.osc.ui.page.ThemeSettingsScreen
+import com.github.avbox.osc.ui.page.CouiThemeSettingsScreen
 import com.github.avbox.osc.ui.page.ThemeSettingsViewModel
 import com.github.avbox.osc.ui.settings.AppThemeHost
 import com.github.avbox.osc.util.AppLog
@@ -47,7 +47,9 @@ class PageContainerActivity : BaseActivity(), RouteTaggedActivity {
         enableTransparentEdgeToEdge()
         findViewById<ComposeView>(R.id.compose_view).setContent {
             AppThemeHost {
-                PageContent(route = route, searchTitle = searchTitle, onClose = { finish() })
+                com.github.avbox.osc.ui.components.CouiWindowBackdropHost {
+                    PageContent(route = route, searchTitle = searchTitle, onClose = { finish() })
+                }
             }
         }
     }
@@ -61,12 +63,9 @@ private fun PageContent(route: PageRoute, searchTitle: String, onClose: () -> Un
             PageRoute.THEME_SETTINGS -> {
                 val vm: ThemeSettingsViewModel = viewModel()
                 val theme by vm.theme.collectAsStateWithLifecycle()
-                val glass by vm.glass.collectAsStateWithLifecycle()
-                ThemeSettingsScreen(
+                CouiThemeSettingsScreen(
                     theme = theme,
                     themeActions = vm.themeActions,
-                    glass = glass,
-                    glassActions = vm.glassActions,
                     onNavigateBack = onClose,
                 )
             }
@@ -74,7 +73,7 @@ private fun PageContent(route: PageRoute, searchTitle: String, onClose: () -> Un
                 val vm: PlaySettingsViewModel = viewModel()
                 val musicAutoOpenPage by vm.musicAutoOpenPage.collectAsStateWithLifecycle()
                 val playback by vm.playbackSettings.collectAsStateWithLifecycle()
-                PlaySettingsScreen(
+                CouiPlaySettingsScreen(
                     settings = playback,
                     actions = vm.playbackActions,
                     musicAutoOpenPage = musicAutoOpenPage,
@@ -88,7 +87,7 @@ private fun PageContent(route: PageRoute, searchTitle: String, onClose: () -> Un
                 val ui by vm.uiSettings.collectAsStateWithLifecycle()
                 val danmu by vm.danmuSettings.collectAsStateWithLifecycle()
                 val playback by vm.playbackSettings.collectAsStateWithLifecycle()
-                PreferenceSettingsScreen(
+                CouiPreferenceSettingsScreen(
                     ui = ui,
                     uiActions = vm.uiActions,
                     search = search,

@@ -1,6 +1,9 @@
 package com.github.avbox.osc.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +63,21 @@ import com.github.avbox.osc.player.state.PlayerUiState
 import com.github.avbox.osc.ui.player.CastSheet
 import com.github.avbox.osc.ui.components.HomeBackdrop
 import com.github.avbox.osc.ui.components.ImagePalette
-import com.github.avbox.osc.ui.components.LocalTopBarGlassBackdrop
+import com.github.avbox.osc.ui.components.GlassSurfaceSlot
+import com.github.avbox.osc.ui.components.CouiBarIconButton
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import com.itos.coui.topappbar.TopAppBarSurface
+import com.github.avbox.shared.ui.resources.Res
+import com.github.avbox.shared.ui.resources.common_back
+import com.github.avbox.shared.ui.resources.ic_arrow_left
+import com.github.avbox.osc.ui.components.glassTopBarSurface
+import com.github.avbox.osc.ui.components.LocalCouiBarCapsuleBackdrop
+import com.github.avbox.osc.ui.components.LocalGlassSurfaceSlot
+import com.github.avbox.osc.ui.components.LocalHeroGlassSourceModifier
+import com.github.avbox.osc.ui.components.couiGlass
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.github.avbox.osc.ui.components.PosterBackdrop
 import com.github.avbox.osc.ui.components.RegisterOverlayBlurSuppression
 import com.github.avbox.osc.ui.components.VodCardMenu
@@ -68,12 +85,13 @@ import com.github.avbox.osc.ui.components.motionFastSpatialSpec
 import com.github.avbox.osc.ui.components.motionSlowSpatialSpec
 import com.github.avbox.osc.ui.components.motionSpatialSpec
 import com.github.avbox.osc.ui.components.rememberVodCardMenuState
+import com.github.avbox.osc.ui.theme.DefaultPaletteStyle
+import com.github.avbox.osc.ui.theme.DefaultThemeConfig
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
 import com.github.avbox.osc.ui.theme.customScheme
+import com.github.avbox.osc.ui.theme.controlColorScheme
 import com.github.avbox.osc.ui.theme.isDark
 import com.github.avbox.osc.ui.theme.isSystemDarkTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -83,8 +101,8 @@ import kotlin.math.roundToInt
 import com.github.avbox.osc.ui.page.jumpToSearch
 
 private const val ContentSlideRatio = 0.2f
-// 复位落位时飞行海报淡出的进度跨度：与 hero 同图同位置，淡出过程画面本身无变化，
-// 只是把 hero 的标题 logo / 渐变平滑溶出来；起飞方向不淡入（实体交接，见 alpha 分支）。
+
+
 private const val MorphPosterFadeIn = DetailHeroImageRetireProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,9 +148,9 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     val morphProgress: () -> Float = remember(morph) { { morph.value.coerceIn(0f, 1f) } }
     var lastPlayMode by remember { mutableStateOf(playMode) }
 
-    // 小窗高度固定 16:9：不跟随片源比例，宽银幕/4:3 内容在容器内 letterbox。
-    // 好处是进入/退出时播放器、紧凑头、缩略图与下方列表位置永远稳定，
-    // 也不需要为了真实比例再做一次高度补间（那会让整页在转场后重组十来帧）。
+
+
+
     val playerHeight = minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp * 9f / 16f
     val inlineInset = statusTop + playerHeight
     val exitPlayerBox by remember(playMode, fullBox, inTransition) {
@@ -142,8 +160,8 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     }
     val playerBoxActive = playerInline || exitPlayerBox || inlineFullEnter
     val inlineInsetPx = with(LocalDensity.current) { inlineInset.toPx() }
-    // 播放器块跟随海报一起下移落位；收起时沿同一曲线向上滑出画面。
-    // 与海报落位、头部高度收缩共用同一归一终点，三者同刻停止。
+
+
     val playerSlideOffset: () -> IntOffset = remember(inlineInsetPx, morph) {
         {
             val slide = inlineSettleProgress(morph.value)
@@ -157,8 +175,8 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         width = configuration.screenWidthDp.toFloat(),
         height = detailHeroImageHeight(configuration.screenHeightDp).value,
     )
-    // 与 DetailInlineHeader 的 offset + padding 用同一套 px 取整：round(a+b) 与
-    // round(a)+round(b) 在非整数 density 下会差 1px，交棒时看起来是边缘抖一下。
+
+
     val targetTop = with(LocalDensity.current) {
         (inlineInset.roundToPx() + DetailInlineHeaderVerticalPadding.roundToPx()).toDp().value
     }
@@ -179,20 +197,20 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     val backdropSeedArgb = backdropSeed ?: HomeBackdrop.seedOf(pendingPic)
     val themeConfig = LocalThemeConfig.current
     val darkTheme = themeConfig.isDark(isSystemDarkTheme()) || flatHero
-    val schemeSeed = backdropSeedArgb ?: if (flatHero) themeConfig.seedArgb else null
+    val schemeSeed = backdropSeedArgb ?: DefaultThemeConfig.seedArgb.takeIf { flatHero }
     val colorScheme = schemeSeed?.let { argb ->
         remember(argb, darkTheme) {
-            customScheme(argb, darkTheme, themeConfig.style)
+            customScheme(argb, darkTheme, DefaultPaletteStyle)
         }
     } ?: MaterialTheme.colorScheme
 
     val uiState = detailUiState(vm)
     val morphImage = backdropSource.ifEmpty { uiState.info?.pic.orEmpty() }
-    // 显隐判定只在跨越端点时变化，不会因每帧进度变化而整页重组。
-    // Inline 稳态（morph=1）也保持组合（alpha=0 不参与绘制、无输入处理不挡触摸）：
-    // 退出小窗时 morph 离开 1 的第一帧是真缩略图与飞行海报的同帧双切，飞行海报
-    // 若此刻才重组、位图尚未就绪会出现“海报先消失再出现”的空窗；常驻组合保证
-    // 接管那一帧一定有画。
+
+
+
+
+
     val morphVisible by remember(playMode, flatHero, morphImage) {
         derivedStateOf {
             !flatHero && morphImage.isNotEmpty() && when (playMode) {
@@ -227,11 +245,11 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         }
     }
 
-    // 小窗起播时先让海报/播放器把落位动画走完，再初始化播放器与起播。
-    // PlayContainer 的 inflate 与 setData 都在主线程，若和转场同帧执行会直接吞掉首帧。
-    // 等 0.92 而不是 1：玩家/头部/海报在这个点已经全部到达终态（剩余只是弹簧尾巴，
-    // 画面不再变化），可少等约 80ms，且 init 抢占主线程时不会造成可见卡顿。
-    // 返回 false 表示落位途中已被取消（通常用户按了返回），本次不应再起播。
+
+
+
+
+
     suspend fun awaitInlineLanding(): Boolean {
         if (vm.playMode.value != DetailPlayMode.Inline) return true
         snapshotFlow { morph.value }.first { it >= DetailInlineSettleProgress }
@@ -378,8 +396,48 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         }
     }
 
-    val pageBackdrop = rememberLayerBackdrop(onDraw = { drawContent() })
-    MaterialTheme(colorScheme = colorScheme) {
+    val couiGlassBackdrop = rememberCouiBackdrop(diagnosticName = "detailHeroGlass")
+    val pageBackdrop = rememberCouiBackdrop(diagnosticName = "detailScrolledPage")
+    val showDetailBar = playMode == DetailPlayMode.Detail && !fullBox && !inTransition &&
+        uiState.pageState == DetailPageState.Ready && uiState.info != null
+    val titleThreshold = with(LocalDensity.current) { (statusTop + 64.dp).toPx() }
+    val transitionDistance = with(LocalDensity.current) { 72.dp.toPx() }
+    val titleFraction = remember(listState, uiState.info?.name) { mutableFloatStateOf(0f) }
+    val titleProgress = animateFloatAsState(
+        targetValue = if (heroGone) 1f else titleFraction.floatValue,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "detailTitleCollapse",
+    )
+    val titleModifier = remember(titleThreshold, transitionDistance, titleFraction, titleProgress) {
+        Modifier.onGloballyPositioned { coordinates ->
+            val y = coordinates.positionInRoot().y
+            titleFraction.floatValue = ((titleThreshold + transitionDistance - y) / transitionDistance).coerceIn(0f, 1f)
+        }.graphicsLayer {
+            val progress = titleProgress.value
+            alpha = 1f - progress
+            scaleX = 1f - 0.25f * progress
+            scaleY = scaleX
+        }
+    }
+
+    val couiGlassSlot = remember {
+        GlassSurfaceSlot(isActive = { morph.value <= DetailHeroImageRetireProgress }) { shape, color ->
+            Modifier.couiGlass(shape, fallbackColor = color)
+        }
+    }
+    val detailBackButton: @Composable (() -> Unit, Color, Color) -> Unit = { onBack, tint, surface ->
+        CouiBarIconButton(
+            onClick = onBack,
+            surface = { Modifier.glassTopBarSurface(androidx.compose.foundation.shape.CircleShape, surface) },
+        ) {
+            com.itos.coui.icon.Icon(
+                painter = org.jetbrains.compose.resources.painterResource(Res.drawable.ic_arrow_left),
+                contentDescription = org.jetbrains.compose.resources.stringResource(Res.string.common_back),
+                tint = tint,
+            )
+        }
+    }
+    MaterialTheme(colorScheme = controlColorScheme(colorScheme)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -391,7 +449,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                     state = uiState,
                     host = host,
                     listState = listState,
-                    layerModifier = Modifier.layerBackdrop(pageBackdrop),
+                    layerModifier = Modifier.couiBackdrop(couiGlassBackdrop),
                     onImage = { image ->
                         scope.launch {
                             val seed = withContext(Dispatchers.Default) { ImagePalette.seedOf(image) }
@@ -428,7 +486,10 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                     ),
             ) {
                 CompositionLocalProvider(
-                    LocalTopBarGlassBackdrop provides pageBackdrop,
+                    LocalGlassSurfaceSlot provides couiGlassSlot,
+                    LocalDetailTitleModifier provides titleModifier,
+                    LocalCouiBarCapsuleBackdrop provides couiGlassBackdrop,
+                    LocalHeroGlassSourceModifier provides Modifier.couiBackdrop(couiGlassBackdrop),
                     LocalDetailPlayProgress provides morphProgress,
                     LocalDetailHeroImage provides morphImage,
                 ) {
@@ -438,15 +499,58 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                         listState = listState,
                         inlineInset = inlineInset,
                         detailSeed = schemeSeed,
-                        modifier = Modifier.drawWithContent {
-                            if (!fullBox || exitingFullscreen) drawContent()
-                        },
+                        modifier = Modifier
+                            .then(if (showDetailBar && android.os.Build.VERSION.SDK_INT >= 31) Modifier.couiBackdrop(pageBackdrop) else Modifier)
+                            .drawWithContent {
+                                if (!fullBox || exitingFullscreen) drawContent()
+                            },
                     )
+                    if (showDetailBar) {
+                        val progress = titleProgress.value
+                        val barSurface = MaterialTheme.colorScheme.surface
+                        val foreground = MaterialTheme.colorScheme.onSurface
+                        val blur = android.os.Build.VERSION.SDK_INT >= 31
+                        val scrolled = listState.canScrollBackward
+                        TopAppBarSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            backdrop = if (flatHero && !scrolled) couiGlassBackdrop else pageBackdrop,
+                            fadeHeight = 32.dp,
+                            bottomExtension = 8.dp,
+                            backgroundAlpha = if (blur) 0.12f + progress * 0.52f else progress * 0.94f,
+                            gradientColor = barSurface,
+                            dark = darkTheme,
+                            useCouiBlur = blur,
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(top = statusTop).height(60.dp)) {
+                                Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) {
+                                    CompositionLocalProvider(LocalCouiBarCapsuleBackdrop provides if (scrolled) pageBackdrop else couiGlassBackdrop) {
+                                        detailBackButton(host::onBack, foreground, barSurface)
+                                    }
+                                }
+                                if (progress > 0f) {
+                                    androidx.compose.material3.Text(
+                                        text = uiState.info?.name.orEmpty(),
+                                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 72.dp)
+                                            .graphicsLayer {
+                                                alpha = progress
+                                                scaleX = 1.3f - 0.3f * progress
+                                                scaleY = scaleX
+                                                translationY = (1f - progress) * 14.dp.toPx()
+                                            },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = foreground,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             val playerContainer = container
-            // 容器被延后创建时先用黑底占位：播放器区域仍随海报同节奏滑入/退出，不会等视图就绪后突然出现。
+
             if (playerBoxActive || playerContainer != null) {
                 Box(
                     modifier = if (playerBoxActive) {
@@ -502,7 +606,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                 )
             }
 
-            container?.uiState()?.let { PlayerCastOverlay(it) }
+            container?.uiState()?.let { PlayerCastOverlay(it, fullBox) }
 
             if (morphVisible) {
                 DetailMorphPoster(
@@ -567,7 +671,7 @@ private fun DetailMorphPoster(
     Box(
         modifier = Modifier
             .layout { measurable, constraints ->
-                // 落位终点与播放器滑入、头部收缩共用同一常量：三者同刻到达。
+
                 val p = inlineSettleProgress(progress())
                 val widthPx = lerpFloat(source.width, target.width, p).dp.roundToPx()
                 val heightPx = lerpFloat(source.height, target.height, p).dp.roundToPx()
@@ -779,9 +883,9 @@ private fun rememberDetailHost(
 }
 
 @Composable
-private fun PlayerCastOverlay(state: PlayerUiState) {
+private fun PlayerCastOverlay(state: PlayerUiState, fullscreen: Boolean) {
     state.castSheet?.let { sheet ->
-        CastSheet(sheet) { state.dismissCastSheet() }
+        CastSheet(sheet, slideFromEnd = fullscreen) { state.dismissCastSheet() }
     }
 }
 

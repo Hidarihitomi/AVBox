@@ -28,7 +28,7 @@ sealed class ConfigImport {
     class Failed(val reason: String) : ConfigImport()
 }
 
-/** node 订阅启动刷新候选：target=订阅地址，body=catalog 转出的配置正文，stamp=本次拉到的远端 md5 指纹。 */
+ 
 internal class NodeCatalogCandidate(val target: String, val body: String, val stamp: String)
 
 class DesktopConfig(
@@ -59,7 +59,7 @@ class DesktopConfig(
 
         val EMPTY = DesktopConfig(emptyList(), null, "")
 
-        // 部分源把配置 base64 追加在图片后面：<图片字节><8 位随机串>**<base64 JSON>
+
         private val PACKED_MARKER = Regex("[A-Za-z0-9]{8}\\*\\*")
 
         private val WHITESPACE = Regex("\\s+")
@@ -82,7 +82,7 @@ class DesktopConfig(
             }
         }
 
-        // 2423 开头：$# + key + #$ + hex(AES-CBC 密文) + 13 字符 iv，与安卓 FindResult 一致
+
         private fun decodeCipherCarrier(text: String): String? {
             val content = WHITESPACE.replace(text, "")
             if (!content.startsWith("2423")) return null
@@ -168,7 +168,7 @@ object DesktopConfigStore {
 
     private const val KEY_EXACT_MATCH = "desktop_search_exact_match"
 
-    // 站点列表快照对应的 bundle md5 指纹：只在 catalog 重建成功后写入，启动时与远端指纹比对做节流
+
     private const val KEY_NODE_STAMP = "desktop_node_catalog_stamp"
 
     private const val SEARCH_KEYS_NONE = "-"
@@ -339,7 +339,7 @@ object DesktopConfigStore {
             return@synchronized false
         }
         val changed = applyRefreshedBody(candidate.target, candidate.body)
-        // 内容未变也推进版本戳：列表已确认对应该指纹，避免每次启动重复 catalog
+
         if (changed || sameContent(candidate.body, KV.get(KEY_JSON, ""))) {
             KV.put(KEY_NODE_STAMP, candidate.stamp)
         }

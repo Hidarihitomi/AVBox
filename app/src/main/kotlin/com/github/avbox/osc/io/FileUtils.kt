@@ -295,12 +295,12 @@ object FileUtils {
 
     private const val EXTERNAL_CACHE_KEEP_DIR = "config"
 
-    // Coil 磁盘缓存目录：必须先经 VodImages.clearDiskCache() 走 Coil API 清空，再删目录会让
-    // 运行中的 DiskLruCache journal 与实际文件失配。
+
+
     private const val IMAGE_CACHE_DIR = "image"
 
-    // 统计上视为"元数据"的文件：Coil / OkHttp 的 DiskLruCache journal、ART 启动时写的 proc_auxv。
-    // 它们清完也会留在原地，算进体积会让「清除缓存」看起来没清干净。
+
+
     private val CACHE_METADATA_FILES = setOf("journal", "proc_auxv")
 
     @JvmStatic
@@ -503,8 +503,8 @@ object FileUtils {
             var name = name
             if (name.contains("gbk.js")) {
                 name = "gbk.js"
-            } else if (name.contains("模板.js")) { // i18n: keep(R4:模板.js 文件名约定)
-                name = "模板.js" // i18n: keep(R4:模板.js 文件名约定)
+            } else if (name.contains("模板.js")) { // i18n: keep
+                name = "模板.js" // i18n: keep
             } else if (name.contains("cat.js")) {
                 name = "cat.js"
             }

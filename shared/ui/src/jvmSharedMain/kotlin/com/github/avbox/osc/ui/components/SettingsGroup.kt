@@ -31,6 +31,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import com.github.avbox.osc.ui.theme.LocalThemeAccent
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import com.github.avbox.osc.ui.platform.cookieCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -239,6 +241,15 @@ fun SettingsSliderRow(
     }
 }
 
+typealias SettingsSwitchRenderer = @Composable (
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier,
+    enabled: Boolean,
+) -> Unit
+
+val LocalSettingsSwitch = staticCompositionLocalOf<SettingsSwitchRenderer?> { null }
+
 @Composable
 fun SettingsSwitch(
     checked: Boolean,
@@ -246,18 +257,23 @@ fun SettingsSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val platformSwitch = LocalSettingsSwitch.current
+    if (platformSwitch != null) {
+        platformSwitch(checked, onCheckedChange, modifier, enabled)
+        return
+    }
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
-        thumbContent = {
-            Icon(
-                imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                contentDescription = null,
-                modifier = Modifier.size(SwitchDefaults.IconSize),
-            )
-        },
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = LocalThemeAccent.current?.color ?: MaterialTheme.colorScheme.primary,
+            checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+            uncheckedTrackColor = androidx.compose.ui.graphics.Color(0xFF3A3A3A),
+            uncheckedThumbColor = androidx.compose.ui.graphics.Color.White,
+            uncheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+        ),
     )
 }
 

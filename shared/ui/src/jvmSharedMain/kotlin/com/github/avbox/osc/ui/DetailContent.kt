@@ -60,8 +60,8 @@ val DetailInlinePosterWidth = 96.dp
 
 val DetailInlinePosterHeight = 144.dp
 
-/** 播放器滑入、头部高度收缩与飞行海报落位共用的归一终点：三者同刻停止，
- *  收尾阶段只剩原位交叉淡化，不会出现“播放器已停、下方内容还在上移”。 */
+
+
 const val DetailInlineSettleProgress = 0.92f
 
 const val DetailHeroFadeOutProgress = 0.5f
@@ -157,26 +157,13 @@ internal fun DetailContent(
                     host = host,
                     rollPaused = state.fullScreen || state.playMode == DetailPlayMode.Inline,
                     topInset = topInset,
-                    sourceCapsule = {
-                        if (state.currentSourceName != null ||
-                            state.sourceChips.isNotEmpty() ||
-                            state.sourcesSearching
-                        ) {
-                            DetailSourceCapsule(
-                                sourceChips = state.sourceChips,
-                                currentSourceName = state.currentSourceName,
-                                sourcesSearching = state.sourcesSearching,
-                                onSourceSwitch = host::onSourceSwitch,
-                            )
-                        }
-                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset {
                             if (heroActive) IntOffset.Zero else IntOffset(0, DetailHiddenOffsetPx)
                         }
-                        // 只在稳态或尚未测得时记录基线：转场中标题 logo 晚加载不会把进行中的
-                        // 插值带偏，而 DetailPage 从全屏重建后（remember 丢失）也能重新拿回。
+
+
                         .onSizeChanged {
                             if (it.height > 0 &&
                                 (progress() == 0f || progress() >= 1f || heroHeightPx == 0)
@@ -185,8 +172,8 @@ internal fun DetailContent(
                             }
                         }
                         .graphicsLayer {
-                            // 与海报淡入同步：海报不透明前 hero 保持在场，标题 logo 的可见度
-                            // 约等于 1-海报alpha，会平滑地被压出去而不是一帧被盖掉。
+
+
                             alpha = (1f - progress() / DetailHeroFadeOutProgress).coerceIn(0f, 1f)
                         }
                         .drawWithContent {
@@ -203,8 +190,8 @@ internal fun DetailContent(
                     posterAlpha = if (inlinePosterVisible) 1f else 0f,
                     modifier = Modifier
                         .fillMaxWidth()
-                        // 固定落在最终位置：飞行海报的落点与真实缩略图始终同坐标，
-                        // 收尾/起手不会出现“两张海报错开”的残影。
+
+
                         .offset {
                             val base = inlineInset.toPx().roundToInt()
                             IntOffset(0, if (heroActive) base + DetailHiddenOffsetPx else base)

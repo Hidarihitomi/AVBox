@@ -285,7 +285,7 @@ internal class EngineTrackSelection(private val host: Host) {
         defaultSubtitleTrackSelected = true
         var target = subtitles[0]
         for (subtitle in subtitles) {
-            if ("国语" == subtitle.language) { // i18n: keep(字幕语言匹配值)
+            if ("国语" == subtitle.language) { // i18n: keep
                 target = subtitle
                 break
             }

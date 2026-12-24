@@ -148,7 +148,7 @@ class DesktopNodeBridge : NanoHTTPD(LOOPBACK, 0) {
         return if (cleared) SUCCESS else FAILURE
     }
 
-    /** 空串与 JSON null 都是「清空」，对齐 fongmi `NodePlayback.pushDanmaku`。 */
+     
     private fun danmuUrl(opt: JSONObject): String {
         val raw = opt.opt("url") ?: return ""
         if (raw == JSONObject.NULL) return ""

@@ -549,8 +549,25 @@ class SelectDialogState(
     val tip: String,
     val items: List<String>,
     val defaultIndex: Int,
+    val confirmOnSubmit: Boolean = false,
     val onSelected: (Int) -> Unit,
 )
+
+internal class PendingTrackSelection(private val dialog: SelectDialogState) {
+    var index by androidx.compose.runtime.mutableIntStateOf(dialog.defaultIndex)
+        private set
+    private var submitted = false
+
+    fun select(value: Int) {
+        if (!submitted && value in dialog.items.indices) index = value
+    }
+
+    fun confirm() {
+        if (submitted) return
+        submitted = true
+        if (index != dialog.defaultIndex && index in dialog.items.indices) dialog.onSelected(index)
+    }
+}
 
 class ParamsChoice(
     val options: List<String>,

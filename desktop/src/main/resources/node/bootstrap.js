@@ -88,7 +88,7 @@ if (bridgePort > 0 && bridgeToken) {
 // otherwise every messageToDart call is dropped as a self call.
 globalThis.catDartServerPort = () => (bridgePort > 0 ? bridgePort : 0)
 
-// 与 fongmi 对齐的健康探针：宿主用它区分「进程还在但服务已死」与「服务正常」。
+
 function serveHealth(req, res) {
     req.resume()
     const actual = Buffer.from(String(req.headers['x-catvod-token'] || ''))

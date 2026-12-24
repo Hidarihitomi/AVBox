@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import com.github.avbox.osc.ui.platform.PlatformToast
 import androidx.activity.OnBackPressedCallback
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,11 +51,12 @@ import com.github.avbox.osc.ui.components.FilterSheet
 import com.github.avbox.osc.ui.components.LoadState
 import com.github.avbox.osc.ui.components.LoadStateBox
 import com.github.avbox.osc.ui.components.ProvideTmdbPosterLookup
-import com.github.avbox.osc.ui.components.AppTopBarScaffold
+import com.github.avbox.osc.ui.components.CouiTopBarScaffold
+import com.github.avbox.osc.ui.components.CouiBarIconButton
 import com.github.avbox.osc.ui.components.VodCard
 import com.github.avbox.osc.ui.components.VodCardMenu
 import com.github.avbox.osc.ui.components.VodCardStyle
-import com.github.avbox.osc.ui.components.glassTopBarSurface
+import com.github.avbox.osc.ui.components.couiNavBarCircle
 import com.github.avbox.osc.ui.components.rememberVodCardMenuState
 import com.github.avbox.osc.ui.WindowSize
 import com.github.avbox.osc.ui.page.PartitionListViewModel
@@ -64,6 +64,7 @@ import com.github.avbox.osc.ui.page.dispatchVodCardClick
 import com.github.avbox.osc.ui.page.openVodCardOrDetail
 import com.github.avbox.osc.ui.page.shouldPrefetchNextPage
 import com.github.avbox.osc.ui.settings.AppThemeHost
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.shared.ui.resources.*
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -215,7 +216,7 @@ private fun PartitionListScreen(mode: String, videosJson: String?, onBack: () ->
         }
     }
 
-    AppTopBarScaffold(
+    CouiTopBarScaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         titleContent = {
             Text(
@@ -227,7 +228,13 @@ private fun PartitionListScreen(mode: String, videosJson: String?, onBack: () ->
             )
         },
         navigationIcon = {
-            BarActionBox(Res.drawable.ic_arrow_left, stringResource(Res.string.common_back)) { onBack() }
+            CouiBarIconButton(onClick = onBack) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_arrow_left),
+                    contentDescription = stringResource(Res.string.common_back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         },
         actions = {
             if (mode == PartitionListActivity.MODE_PARTITION) {
@@ -236,7 +243,7 @@ private fun PartitionListScreen(mode: String, videosJson: String?, onBack: () ->
                     Res.drawable.ic_filter,
                     stringResource(Res.string.common_filter),
                     tint = if (selectedCount > 0) {
-                        MaterialTheme.colorScheme.primary
+                        controlAccent().color
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -309,12 +316,9 @@ private fun BarActionBox(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .glassTopBarSurface(CircleShape, MaterialTheme.colorScheme.surfaceBright)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    CouiBarIconButton(
+        onClick = onClick,
+        surface = { Modifier.couiNavBarCircle(fallbackColor = MaterialTheme.colorScheme.surfaceBright) },
     ) {
         Icon(
             painter = painterResource(iconRes),

@@ -1,28 +1,5 @@
 #!/usr/bin/env python3
-"""单向数据流门（udf_gate）。
 
-口径（AGENTS.md「单向数据流（UDF）」+ skill/review/refactor-plan-20261024.md §3.3）：
-  r1  EventBus：`EventBus.getDefault().post*` / `@Subscribe`
-  r2  public `MutableStateFlow` / `MutableState` / `mutableStateOf` 暴露
-      （同 `= Mutable*` 声明、显式类型声明与 `by lazy { Mutable* }` 三种形态；
-      `PlayerUiState` / `MusicPlayerState` 状态容器豁免）
-  r3  `ui/` 内对 `*.value =` 的直写（含 `vm.editTarget.value =` 这类带限定符的接收者；
-      同文件自有属性与 `this.` 不计），以及对 `XxxStore.<prop> =` 的属性直写
-      （仅认首字母大写的 `*Store` 对象接收者；设置域唯一写入口是 store setter）
-  r4  `@Suppress("UNUSED_EXPRESSION")`（revision hack）
-  r5  `override var`（Host 可变属性模式）
-  r6  `App.getVodInfo` / `App.setVodInfo` 全局单槽
-  r7  `ui/` 内 `scheduler.set*` / `scheduler.mark*` 直接调度（含 `scheduler?.`）
-  r8  public `MutableSharedFlow` / `MutableSharedFlow` 暴露
-- 判定域 = `app/src/main`、`app/src/python`、`shared/<mod>/src/<*Main>`；
-  注释与字符串内不计；行级例外 = 本行或上一行 `// udf: keep(<规则>)` 并登记理由；
-- 基线 `.tools/udf_baseline.json` 只允许下调（`--update` 拒绝上调）。
-
-用法：
-  python .tools/udf_gate.py            # 校验（exit 0 = PASS）
-  python .tools/udf_gate.py --detail   # 逐条打印
-  python .tools/udf_gate.py --update   # 下调基线
-"""
 
 import argparse
 import json
@@ -91,7 +68,7 @@ def declared_properties(projection):
 
 
 def exposed_kind(line, lines, index):
-    """返回声明行暴露的可变状态类型；private 声明返回 None。"""
+    
     for pattern in (DECL_RE, TYPED_DECL_RE):
         match = pattern.search(line)
         if match and "private" not in match.group("mods"):

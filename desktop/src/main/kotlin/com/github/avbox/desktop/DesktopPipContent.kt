@@ -193,7 +193,7 @@ internal fun DesktopPipContent(
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type != PointerEventType.Move) continue
                         val point = event.changes.firstOrNull()?.position ?: continue
-                        // 首个事件只建立锚点；位移按累计距离算，Windows 上单事件位移普遍 < 1px
+
                         if (anchorX.isNaN() || anchorY.isNaN()) {
                             anchorX = point.x
                             anchorY = point.y

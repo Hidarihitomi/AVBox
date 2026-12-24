@@ -8,14 +8,18 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +54,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.DrawableResource
 import com.github.avbox.osc.ui.components.AVBoxAlertDialog
 import com.github.avbox.osc.ui.components.AVBoxBottomSheet
 import com.github.avbox.osc.ui.components.AppTopBarScaffold
@@ -96,6 +102,26 @@ fun ConfigManageScreen(
     actions: ConfigManageUiActions,
     onNavigateBack: () -> Unit,
     showLive: Boolean = true,
+    topBarScaffold: @Composable (
+        @Composable () -> Unit,
+        (@Composable () -> Unit)?,
+        @Composable RowScope.() -> Unit,
+        @Composable BoxScope.(Dp, Dp) -> Unit,
+    ) -> Unit = { title, navigation, actions, content ->
+        AppTopBarScaffold(
+            titleContent = title,
+            navigationIcon = navigation,
+            actions = actions,
+            content = content,
+        )
+    },
+    topBarIconButton: @Composable (DrawableResource, String, () -> Unit) -> Unit = { iconRes, description, onClick ->
+        TopBarActionBox(iconRes, description, onClick)
+    },
+    modeSelector: (@Composable (Modifier, ConfigMode, Boolean, (ConfigMode) -> Unit) -> Unit)? = null,
+    sourceSwitch: @Composable (Boolean, (Boolean) -> Unit) -> Unit = { checked, onCheckedChange ->
+        SettingsSwitch(checked = checked, onCheckedChange = onCheckedChange)
+    },
 ) {
     var rawMode by rememberSaveable { mutableStateOf(ConfigMode.Vod) }
     val mode = if (showLive || rawMode != ConfigMode.Live) rawMode else ConfigMode.Vod
@@ -151,22 +177,21 @@ fun ConfigManageScreen(
             noSourceText,
         )
     }
-    AppTopBarScaffold(
-        titleContent = {
+    topBarScaffold(
+        {
             Text(
                 text = stringResource(Res.string.settings_config_manage),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         },
-        navigationIcon = {
-            TopBarActionBox(
+        {
+            topBarIconButton(
                 Res.drawable.ic_arrow_left,
                 stringResource(Res.string.common_back),
-                onClick = { if (state.manageMode) actions.exitManageMode() else onNavigateBack() },
-            )
+            ) { if (state.manageMode) actions.exitManageMode() else onNavigateBack() }
         },
-        actions = {
+        {
             val effectsSpec = motionEffectsSpec<Float>()
             val spatialSpec = motionSpatialSpec<Float>()
             AnimatedContent(
@@ -209,21 +234,19 @@ fun ConfigManageScreen(
                     ) {
                         if (!isTmdb) {
                             if (canSwitchRepo) {
-                                TopBarActionBox(
-                                    iconRes = Res.drawable.ic_switch_repo,
-                                    contentDescription = stringResource(Res.string.config_switch_repo),
-                                    onClick = { repoSheetOpen = true },
-                                )
+                                topBarIconButton(
+                                    Res.drawable.ic_switch_repo,
+                                    stringResource(Res.string.config_switch_repo),
+                                ) { repoSheetOpen = true }
                             }
-                            TopBarActionBox(
-                                iconRes = Res.drawable.ic_subscribe_add,
-                                contentDescription = if (isVod) {
+                            topBarIconButton(
+                                Res.drawable.ic_subscribe_add,
+                                if (isVod) {
                                     stringResource(Res.string.config_add_subscribe)
                                 } else {
                                     stringResource(Res.string.config_add_live_source)
                                 },
-                                onClick = { addDialogOpen = true },
-                            )
+                            ) { addDialogOpen = true }
                         }
                     }
                 }
@@ -237,39 +260,45 @@ fun ConfigManageScreen(
                     detectTapGestures(onTap = { focusManager.clearFocus() })
                 },
         ) {
-            CapsuleSegmentedButton(
-                options = buildList {
-                    add(
-                        SegmentOption(
-                            label = stringResource(Res.string.common_vod),
-                            value = ConfigMode.Vod,
-                            iconPainter = painterResource(Res.drawable.ic_config_vod),
-                        ),
-                    )
-                    add(
-                        SegmentOption(
-                            label = stringResource(Res.string.common_tmdb),
-                            value = ConfigMode.Tmdb,
-                            iconPainter = painterResource(Res.drawable.ic_config_tmdb),
-                        ),
-                    )
-                    if (showLive) {
+            val modeSelectorModifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = topPad + 8.dp)
+            if (modeSelector != null) {
+                modeSelector(modeSelectorModifier, mode, showLive) { rawMode = it }
+            } else {
+                CapsuleSegmentedButton(
+                    options = buildList {
                         add(
                             SegmentOption(
-                                label = stringResource(Res.string.common_live),
-                                value = ConfigMode.Live,
-                                iconPainter = painterResource(Res.drawable.ic_config_live),
+                                label = stringResource(Res.string.common_vod),
+                                value = ConfigMode.Vod,
+                                iconPainter = painterResource(Res.drawable.ic_config_vod),
                             ),
                         )
-                    }
-                },
-                selectedValue = mode,
-                onOptionSelected = { rawMode = it },
-                containerColor = MaterialTheme.colorScheme.surfaceBright,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = topPad + 8.dp),
-            )
+                        add(
+                            SegmentOption(
+                                label = stringResource(Res.string.common_tmdb),
+                                value = ConfigMode.Tmdb,
+                                iconPainter = painterResource(Res.drawable.ic_config_tmdb),
+                            ),
+                        )
+                        if (showLive) {
+                            add(
+                                SegmentOption(
+                                    label = stringResource(Res.string.common_live),
+                                    value = ConfigMode.Live,
+                                    iconPainter = painterResource(Res.drawable.ic_config_live),
+                                ),
+                            )
+                        }
+                    },
+                    selectedValue = mode,
+                    onOptionSelected = { rawMode = it },
+                    style = com.github.avbox.osc.ui.components.SegmentStyle.Track,
+                    containerColor = MaterialTheme.colorScheme.cardContainer,
+                    modifier = modeSelectorModifier,
+                )
+            }
             val segmentSpatialSpec = motionSpatialSpec<IntOffset>()
             val segmentEffectsSpec = motionEffectsSpec<Float>()
             AnimatedContent(
@@ -297,7 +326,8 @@ fun ConfigManageScreen(
                         testing = state.tmdbTesting,
                     )
                 } else if (configItems.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    // Forward drag gestures to the collapsing header even with no sources.
+                    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         if (!vodMode) {
                             FollowVodCard(
                                 checked = state.liveFollow,
@@ -381,6 +411,7 @@ fun ConfigManageScreen(
                                 disabled = item.url in state.disabledUrls,
                                 manageMode = state.manageMode,
                                 selected = value in state.selected,
+                                sourceSwitch = sourceSwitch,
                                 onClick = {
                                     if (state.manageMode) {
                                         actions.toggleSelected(value)
@@ -487,7 +518,7 @@ private fun RepoSwitchSheet(
     AVBoxBottomSheet(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.config_switch_repo),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.cardContainer,
     ) {
         SettingsGroup(
             title = null,
@@ -502,7 +533,7 @@ private fun RepoSwitchSheet(
                         index == entries.size - 1 -> SettingsCardPosition.LAST
                         else -> SettingsCardPosition.MIDDLE
                     },
-                    color = MaterialTheme.colorScheme.surfaceBright,
+                    color = MaterialTheme.colorScheme.cardContainer,
                 ) {
                     SettingsOptionRow(
                         title = HistoryHelper.apiLineName(entry),
@@ -546,7 +577,6 @@ private fun FollowVodCard(
     SettingsCard(position = SettingsCardPosition.SINGLE, modifier = modifier) {
         SettingsSwitchRow(
             title = stringResource(Res.string.live_follow_vod_source),
-            leadingIconRes = Res.drawable.ic_subscribe_source,
             subtitle = subtitle,
             subtitleMaxLines = 1,
             checked = checked,
@@ -564,6 +594,7 @@ private fun SubscribeCard(
     disabled: Boolean,
     manageMode: Boolean,
     selected: Boolean,
+    sourceSwitch: @Composable (Boolean, (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -583,7 +614,6 @@ private fun SubscribeCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RowLeadingIcon(Res.drawable.ic_subscribe_source, enabled = true)
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -623,7 +653,7 @@ private fun SubscribeCard(
                 if (managing) {
                     Checkbox(checked = selected, onCheckedChange = { onClick() })
                 } else {
-                    SettingsSwitch(checked = active, onCheckedChange = onCheckedChange)
+                    sourceSwitch(active, onCheckedChange)
                 }
             }
         }
@@ -682,7 +712,7 @@ private fun AddSubscribeDialog(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .glassSurface(CircleShape, MaterialTheme.colorScheme.surfaceBright)
+                        .glassSurface(CircleShape, MaterialTheme.colorScheme.cardContainer)
                         .clickable {
                             onPickFile { pickedName, pickedApi ->
                                 url = pickedApi

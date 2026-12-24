@@ -216,7 +216,7 @@ class DanmakuApi {
                 return searchBuiltinAnime(baseUrl, simpleName, simpleEpisode, seq)
             }
             val episodeMatch = try {
-                findEpisodeFromSearchEpisodes(body, simpleEpisode)
+                findEpisodeFromSearchEpisodes(body, simpleName, simpleEpisode)
             } catch (th: Throwable) {
                 AppLog.e("echo-danmaku builtin episode parse error: " + th.message)
                 val nextMode = nextEpisodeQueryMode(simpleEpisode, queryMode)
@@ -261,7 +261,7 @@ class DanmakuApi {
                 return null
             }
             val animeId = try {
-                findAnimeId(body)
+                findAnimeId(body, name, episode)
             } catch (th: Throwable) {
                 AppLog.e("echo-danmaku builtin anime parse error: " + th.message)
                 return null
@@ -408,7 +408,7 @@ class DanmakuApi {
 
         private fun getEpisodeQuery(episode: String, queryMode: Int): String {
             if (queryMode == EPISODE_QUERY_EMPTY) return ""
-            val number = extractNumber(episode)
+            val number = DanmuMatch.number(episode)
             return if (number > 0) number.toString() else ""
         }
 
@@ -419,28 +419,30 @@ class DanmakuApi {
             return -1
         }
 
-        private fun findAnimeId(body: String): String {
+        private fun findAnimeId(body: String, name: String, episode: String): String {
             val obj = JSONObject(body)
             var array = obj.optJSONArray("animes")
             if (array == null) array = obj.optJSONArray("anime")
             if (array == null) array = obj.optJSONArray("data")
             if (array == null || array.length() <= 0) return ""
-            val item = array.optJSONObject(0) ?: return ""
+            val item = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.firstOrNull {
+                DanmuMatch.sameShow(name, episode, firstString(it, "animeTitle", "title", "name")) &&
+                    !(DanmuMatch.number(episode) > 0 && isMovieType(it))
+            } ?: return ""
             var id = item.optString("animeId", "")
             if (isEmpty(id)) id = item.optString("id", "")
             return id
         }
 
-        private fun findEpisode(body: String, episode: String?): EpisodeMatch? {
-            return findEpisode(body, episode, true)
-        }
+        private fun findEpisode(body: String, episode: String?): EpisodeMatch? =
+            matchEpisode(JSONObject(body), episode.orEmpty(), true)
 
-        private fun findEpisode(body: String, episode: String?, allowMovieFallback: Boolean): EpisodeMatch? {
-            val obj = JSONObject(body)
+        private fun matchEpisode(obj: JSONObject, episode: String, allowMovieFallback: Boolean): EpisodeMatch? {
             val episodeList = findEpisodeList(obj) ?: return null
             val episodes = episodeList.episodes
             if (episodes == null || episodes.length() <= 0) return null
-            val targetNumber = extractNumber(episode)
+            val targetNumber = DanmuMatch.number(episode)
+            if (episodeList.isMovie && targetNumber > 0) return null
             var first: EpisodeMatch? = null
             var firstMandarin: EpisodeMatch? = null
             for (i in 0 until episodes.length()) {
@@ -452,25 +454,34 @@ class DanmakuApi {
                 val match = EpisodeMatch(id, title, number)
                 if (first == null) first = match
                 if (firstMandarin == null && isMandarinTitle(title)) firstMandarin = match
-                if (!episode.isNullOrEmpty() && !title.isNullOrEmpty() && title.contains(episode)) {
-                    return match
-                }
-                if (targetNumber > 0 && number == targetNumber) return match
-                if (targetNumber > 0 && extractNumber(title) == targetNumber) return match
+                if (DanmuMatch.sameEpisode(episode, title, number)) return match
             }
-            if (isEmpty(episode)) return first
+            if (isEmpty(episode) && episodes.length() == 1) return first
             if (allowMovieFallback && episodeList.isMovie) return firstMandarin ?: first
             return null
         }
 
-        private fun findEpisodeFromSearchEpisodes(body: String, episode: String?): EpisodeMatch? {
-            val match = findEpisode(body, episode, false)
-            if (match != null) return match
-            val movieFallback = findMovieFallback(JSONObject(body), episode)
-            if (movieFallback != null) {
-                AppLog.i("echo-danmaku episodes movie fallback episode: " + safeLog(movieFallback.title) + ", episodeId: " + movieFallback.id)
+        private fun findEpisodeFromSearchEpisodes(body: String, name: String, episode: String): EpisodeMatch? {
+            val root = JSONObject(body)
+            val shows = root.optJSONArray("animes") ?: root.optJSONArray("anime") ?: root.optJSONArray("data")
+            if (shows == null) {
+                val show = root.optJSONObject("bangumi") ?: root
+                val title = firstString(show, "animeTitle", "title", "name")
+                if (title.isNotBlank() && !DanmuMatch.sameShow(name, episode, title)) return null
+                return matchEpisode(show, episode, true)
             }
-            return movieFallback
+            for (i in 0 until shows.length()) {
+                val show = shows.optJSONObject(i) ?: continue
+                if (!DanmuMatch.sameShow(name, episode, firstString(show, "animeTitle", "title", "name"))) continue
+                if (isMovieType(show)) {
+                    if (DanmuMatch.number(episode) > 0) continue
+                    val single = JSONObject().put("animes", JSONArray().put(show))
+                    findMovieFallback(single, episode)?.let { return it }
+                } else {
+                    matchEpisode(show, episode, false)?.let { return it }
+                }
+            }
+            return null
         }
 
         private fun findEpisodeList(obj: JSONObject): EpisodeList? {
@@ -577,22 +588,7 @@ class DanmakuApi {
                 if (value.isNullOrEmpty()) return -1
                 return value.toFloat().toInt()
             } catch (th: Throwable) {
-                return extractNumber(value)
-            }
-        }
-
-        private fun extractNumber(text: String?): Int {
-            if (text.isNullOrEmpty()) return -1
-            val builder = StringBuilder()
-            for (i in 0 until text.length) {
-                val ch = text[i]
-                if (ch.isDigit()) builder.append(ch)
-            }
-            if (builder.length == 0) return -1
-            try {
-                return builder.toString().toInt()
-            } catch (th: Throwable) {
-                return -1
+                return DanmuMatch.number(value)
             }
         }
 

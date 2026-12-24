@@ -95,8 +95,10 @@ class ConfigManageActivity : BaseActivity() {
         })
         findViewById<ComposeView>(R.id.compose_view).setContent {
             AppThemeHost {
-                SheetHostScaffold {
-                    ConfigManageScreenHost(onNavigateBack = { leavePage() })
+                com.github.avbox.osc.ui.components.CouiWindowBackdropHost {
+                    SheetHostScaffold {
+                        com.github.avbox.osc.ui.components.CouiSettingsPageBackground { ConfigManageScreenHost(onNavigateBack = { leavePage() }) }
+                    }
                 }
             }
         }

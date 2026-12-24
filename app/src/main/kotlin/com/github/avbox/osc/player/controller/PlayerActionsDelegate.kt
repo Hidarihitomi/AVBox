@@ -1,7 +1,7 @@
 package com.github.avbox.osc.player.controller
 
 import android.content.pm.ActivityInfo
-import android.widget.Toast
+import com.github.avbox.osc.platform.toast.AndroidToast
 import androidx.activity.ComponentActivity
 import com.github.avbox.osc.R
 import com.github.avbox.osc.bean.ParseBean
@@ -214,7 +214,7 @@ internal class PlayerActionsDelegate(private val host: VideoPlayerController) : 
     override fun onDanmuSettingLongClicked() {
         val opened = host.listener?.toggleDanmu() ?: false
         hideBottom()
-        Toast.makeText(host.context, host.context.getString(if (opened) R.string.player_danmu_opened else R.string.player_danmu_temp_closed), Toast.LENGTH_SHORT).show()
+        AndroidToast.show(host.context.getString(if (opened) R.string.player_danmu_opened else R.string.player_danmu_temp_closed))
     }
 
     override fun onDanmuSearchClicked() {

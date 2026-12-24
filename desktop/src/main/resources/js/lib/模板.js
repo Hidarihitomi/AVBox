@@ -13,51 +13,18 @@ if (typeof Object.assign != 'function') {
 };
 }
 function getMubans() {
-    var mubanDict = { // 模板字典
+    var mubanDict = {
         mxpro: {
             title: '',
             host: '',
             // homeUrl:'/',
             url: '/vodshow/fyclass--------fypage---.html',
-            searchUrl: '/vodsearch/**----------fypage---.html',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
-            headers: {//网站的请求头,完整支持所有的,常带ua和cookies
-                'User-Agent': 'MOBILE_UA',
-                // "Cookie": "searchneed=ok"
-            },
-            class_parse: '.navbar-items li:gt(2):lt(8);a&&Text;a&&href;/(\\d+).html',
-            play_parse: true,
-            lazy: '',
-            limit: 6,
-            推荐: '.tab-list.active;a.module-poster-item.module-item;.module-poster-item-title&&Text;.lazyload&&data-original;.module-item-note&&Text;a&&href',
-            double: true, // 推荐内容是否双层定位
-            一级: 'body a.module-poster-item.module-item;a&&title;.lazyload&&data-original;.module-item-note&&Text;a&&href',
-            二级: {
-                "title": "h1&&Text;.module-info-tag&&Text",
-                "img": ".lazyload&&data-original",
-                "desc": ".module-info-item:eq(1)&&Text;.module-info-item:eq(2)&&Text;.module-info-item:eq(3)&&Text",
-                "content": ".module-info-introduction&&Text",
-                "tabs": ".module-tab-item",
-                "lists": ".module-play-list:eq(#id) a"
-            },
-            搜索: 'body .module-item;.module-card-item-title&&Text;.lazyload&&data-original;.module-item-note&&Text;a&&href;.module-info-item-content&&Text',
-        },
-        mxone5: {
-            title: '',
-            host: '',
-            url: '/show/fyclass--------fypage---.html',
-            searchUrl: '/search/**----------fypage---.html',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
-            class_parse: '.nav-menu-items&&li;a&&Text;a&&href;.*/(.*?).html',
+            searchUrl: '/vodsearch(.*?).html',
             play_parse: true,
             lazy: '',
             limit: 6,
             推荐: '.module-list;.module-items&&.module-item;a&&title;img&&data-src;.module-item-text&&Text;a&&href',
-            double: true, // 推荐内容是否双层定位
+            double: true,
             一级: '.module-items .module-item;a&&title;img&&data-src;.module-item-text&&Text;a&&href',
             二级: {
                 "title": "h1&&Text;.tag-link&&Text",
@@ -73,50 +40,12 @@ function getMubans() {
             title: '',
             host: '',
             url: '/vodshow/fyclass--------fypage---/',
-            searchUrl: '/vodsearch/**----------fypage---.html',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
-            headers: {//网站的请求头,完整支持所有的,常带ua和cookies
-                'User-Agent': 'MOBILE_UA',
-                // "Cookie": "searchneed=ok"
-            },
-            class_parse: '.myui-header__menu li.hidden-sm:gt(0):lt(5);a&&Text;a&&href;/(\\d+).html',
-            play_parse: true,
-            lazy: '',
-            limit: 6,
-            推荐: 'ul.myui-vodlist.clearfix;li;a&&title;a&&data-original;.pic-text&&Text;a&&href',
-            double: true, // 推荐内容是否双层定位
-            一级: '.myui-vodlist li;a&&title;a&&data-original;.pic-text&&Text;a&&href',
-            二级: {
-                "title": ".myui-content__detail .title&&Text;.myui-content__detail p:eq(-2)&&Text",
-                "img": ".myui-content__thumb .lazyload&&data-original",
-                "desc": ".myui-content__detail p:eq(0)&&Text;.myui-content__detail p:eq(1)&&Text;.myui-content__detail p:eq(2)&&Text",
-                "content": ".content&&Text",
-                "tabs": ".nav-tabs:eq(0) li",
-                "lists": ".myui-content__list:eq(#id) li"
-            },
-            搜索: '#searchList li;a&&title;.lazyload&&data-original;.text-muted&&Text;a&&href;.text-muted:eq(-1)&&Text',
-        },
-        首图2: {
-            title: '',
-            host: '',
-            url: '/list/fyclass-fypage.html',
-            searchUrl: '/vodsearch/**----------fypage---.html',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
-            headers: {
-                'User-Agent': 'UC_UA',
-                // "Cookie": ""
-            },
-            // class_parse:'.stui-header__menu li:gt(0):lt(7);a&&Text;a&&href;/(\\d+).html',
-            class_parse: '.stui-header__menu li:gt(0):lt(7);a&&Text;a&&href;.*/(.*?).html',
+            searchUrl: '/vodsearch(.*?).html',
             play_parse: true,
             lazy: '',
             limit: 6,
             推荐: 'ul.stui-vodlist.clearfix;li;a&&title;.lazyload&&data-original;.pic-text&&Text;a&&href',
-            double: true, // 推荐内容是否双层定位
+            double: true,
             一级: '.stui-vodlist li;a&&title;a&&data-original;.pic-text&&Text;a&&href',
             二级: {
                 "title": ".stui-content__detail .title&&Text;.stui-content__detail p:eq(-2)&&Text",
@@ -135,35 +64,28 @@ function getMubans() {
             host: '',
             url: '/vodshow/fyclass--------fypage---.html',
             searchUrl: '/vodsearch/-------------.html?wd=**',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
+            searchable: 2,
+            quickSearch: 0,
+            filterable: 0,
             headers: {
                 'User-Agent': 'MOBILE_UA',
             },
             play_parse: true,
             lazy: '',
             limit: 6,
-            double: true, // 推荐内容是否双层定位
+            double: true,
         },
         vfed: {
             title: '',
             host: '',
             url: '/index.php/vod/show/id/fyclass/page/fypage.html',
-            searchUrl: '/index.php/vod/search/page/fypage/wd/**.html',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
-            headers: {
-                'User-Agent': 'UC_UA',
-            },
-            // class_parse:'.fed-pops-navbar&&ul.fed-part-rows&&a.fed-part-eone:gt(0):lt(5);a&&Text;a&&href;.*/(.*?).html',
+            searchUrl: '/index.php/vod/search/page/fypage/wd(.*?).html',
             class_parse: '.fed-pops-navbar&&ul.fed-part-rows&&a;a&&Text;a&&href;.*/(.*?).html',
             play_parse: true,
             lazy: '',
             limit: 6,
             推荐: 'ul.fed-list-info.fed-part-rows;li;a.fed-list-title&&Text;a&&data-original;.fed-list-remarks&&Text;a&&href',
-            double: true, // 推荐内容是否双层定位
+            double: true,
             一级: '.fed-list-info&&li;a.fed-list-title&&Text;a&&data-original;.fed-list-remarks&&Text;a&&href',
             二级: {
                 "title": "h1.fed-part-eone&&Text;.fed-deta-content&&.fed-part-rows&&li&&Text",
@@ -201,9 +123,9 @@ function getMubans() {
                 "lists": ".hl-plays-list:eq(#id)&&li"
             },
             搜索: '.hl-list-item;a&&title;a&&data-original;.remarks&&Text;a&&href',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
+            searchable: 2,
+            quickSearch: 0,
+            filterable: 0,
         },
         海螺2: {
             title: '',
@@ -230,9 +152,9 @@ function getMubans() {
                 "lists": ".play_list_box:eq(#id)&&li"
             },
             搜索: '.search-list;a&&title;.lazy&&data-original;.deployment&&Text;a&&href',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
+            searchable: 2,
+            quickSearch: 0,
+            filterable: 0,
         },
         短视: {
             title: '',
@@ -240,10 +162,10 @@ function getMubans() {
             // homeUrl:'/',
             url: '/channel/fyclass-fypage.html',
             searchUrl: '/search.html?wd=**',
-            searchable: 2,//是否启用全局搜索,
-            quickSearch: 0,//是否启用快速搜索,
-            filterable: 0,//是否启用分类筛选,
-            headers: {//网站的请求头,完整支持所有的,常带ua和cookies
+            searchable: 2,
+            quickSearch: 0,
+            filterable: 0,
+            headers: {
                 'User-Agent': 'MOBILE_UA',
                 // "Cookie": "searchneed=ok"
             },
@@ -253,7 +175,7 @@ function getMubans() {
             lazy: '',
             limit: 6,
             推荐: '.indexShowBox;ul&&li;a&&title;img&&data-src;.s1&&Text;a&&href',
-            double: true, // 推荐内容是否双层定位
+            double: true,
             一级: '.pic-list&&li;a&&title;img&&data-src;.s1&&Text;a&&href',
             二级: {
                 "title": "h1&&Text;.content-rt&&p:eq(0)&&Text",
@@ -275,7 +197,7 @@ function getMubans() {
             quickSearch: 0,
             headers:{'User-Agent':'MOBILE_UA'},
             url: '/index.php/api/vod#type=fyclass&page=fypage',
-            filterable:0,//是否启用分类筛选,
+            filterable:0,
             filter_url:'',
             filter: {},
             filter_def:{},

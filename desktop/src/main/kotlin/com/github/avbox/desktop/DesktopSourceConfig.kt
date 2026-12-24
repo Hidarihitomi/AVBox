@@ -83,7 +83,7 @@ internal object DesktopSourceConfig {
         return video.toString()
     }
 
-    /** 只认 `/spider/<key>/<type>` 形态：源声明的类型不参与过滤，与 fongmi `NodeConfigMapper` 一致。 */
+     
     private fun routeOf(item: JSONObject): String? {
         val raw = textOf(item, "api")
         val rawRoute = if (raw.isNotEmpty()) routePathOf(raw) else {
@@ -98,7 +98,7 @@ internal object DesktopSourceConfig {
         textOf(item, "key").removePrefix("nodejs_")
             .ifEmpty { SITE_ROUTE.find(route)?.groupValues?.getOrNull(1).orEmpty() }
 
-    /** 源端 JSON 里 null / 对象 / 数组字段很常见，只接受标量，其余取空串再兜底。 */
+     
     private fun textOf(item: JSONObject, name: String): String = when (val value = item.opt(name)) {
         null, JSONObject.NULL -> ""
         is String -> value.trim()

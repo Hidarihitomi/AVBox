@@ -84,10 +84,11 @@ import com.github.avbox.osc.ui.player.CastSheet
 import com.github.avbox.osc.ui.components.AVBoxBottomSheet
 import com.github.avbox.osc.ui.components.ImagePalette
 import com.github.avbox.osc.ui.components.LocalSheetDismiss
-import com.github.avbox.osc.ui.components.LocalTopBarGlassBackdrop
 import com.github.avbox.osc.ui.components.PosterBackdrop
 import com.github.avbox.osc.ui.components.ScallopShape
 import com.github.avbox.osc.ui.components.SettingsCard
+import com.github.avbox.osc.ui.components.couiNavBarCapsule
+import com.itos.coui.backdrop.couiBackdrop
 import com.github.avbox.osc.ui.components.SettingsOptionRow
 import com.github.avbox.osc.ui.components.SheetHeightFraction
 import com.github.avbox.osc.ui.components.motionEffectsSpec
@@ -95,13 +96,13 @@ import com.github.avbox.osc.ui.components.optionCardPosition
 import com.github.avbox.osc.ui.components.pressScale
 import com.github.avbox.osc.ui.platform.navigationBarInsetsIgnoringVisibility
 import com.github.avbox.osc.ui.player.PlayerTipState
+import com.github.avbox.osc.ui.theme.DefaultPaletteStyle
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
+import com.github.avbox.osc.ui.theme.controlColorScheme
 import com.github.avbox.osc.ui.theme.customScheme
 import com.github.avbox.osc.ui.theme.isDark
 import com.github.avbox.osc.ui.theme.isSystemDarkTheme
 import com.github.avbox.shared.ui.resources.*
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -128,14 +129,18 @@ fun MusicPlayerScreen(
     val darkTheme = themeConfig.isDark(isSystemDarkTheme())
     val colorScheme = seed?.let { argb ->
         remember(argb, darkTheme) {
-            customScheme(argb, darkTheme, themeConfig.style)
+            customScheme(argb, darkTheme, DefaultPaletteStyle)
         }
     } ?: MaterialTheme.colorScheme
 
-    MaterialTheme(colorScheme = colorScheme) {
-        val backdrop = rememberLayerBackdrop(onDraw = { drawContent() })
+    MaterialTheme(colorScheme = controlColorScheme(colorScheme)) {
+        val couiBackdrop = com.itos.coui.backdrop.rememberCouiBackdrop()
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-            Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .couiBackdrop(couiBackdrop),
+            ) {
                 PosterBackdrop(state.artwork)
             }
 
@@ -199,7 +204,9 @@ fun MusicPlayerScreen(
 
                 Spacer(Modifier.height(22.dp))
 
-                CompositionLocalProvider(LocalTopBarGlassBackdrop provides backdrop) {
+                CompositionLocalProvider(
+                    com.github.avbox.osc.ui.components.LocalCouiBarCapsuleBackdrop provides couiBackdrop,
+                ) {
                     MusicBottomActions(
                         playMode = state.playMode,
                         collected = state.collected,
@@ -294,8 +301,7 @@ private fun MusicBottomActions(
             modifier = Modifier
                 .width(PlaybackControlsWidth)
                 .height(66.dp)
-                .clip(CapsuleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .couiNavBarCapsule()
                 .padding(8.dp),
         ) {
             Row(
@@ -660,6 +666,7 @@ private fun MusicControls(
             onClick = onPrevious,
         )
         Spacer(Modifier.width(SkipToPlayGap))
+        val playContentColor = MaterialTheme.colorScheme.onPrimary
         Box(
             modifier = Modifier
                 .size(width = PlayButtonWidth, height = PlayButtonHeight)
@@ -670,7 +677,7 @@ private fun MusicControls(
         ) {
             if (buffering) {
                 CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = playContentColor,
                     strokeWidth = 3.dp,
                     modifier = Modifier.size(34.dp),
                 )
@@ -680,7 +687,7 @@ private fun MusicControls(
                         if (playing) Res.drawable.player_ic_pause else Res.drawable.player_ic_play,
                     ),
                     contentDescription = stringResource(if (playing) Res.string.common_pause else Res.string.common_play),
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = playContentColor,
                     modifier = Modifier.size(40.dp),
                 )
             }

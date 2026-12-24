@@ -40,6 +40,7 @@ class TrackSelectorDelegate(private val host: Host) {
             context.getString(R.string.player_switch_audio_track),
             names,
             selected,
+            confirmOnSubmit = true,
         ) { pos ->
             if (pos >= 0 && pos < bean.size) {
                 val value = bean[pos]
@@ -66,6 +67,7 @@ class TrackSelectorDelegate(private val host: Host) {
             context.getString(R.string.player_switch_video_track),
             names,
             trackInfo.videoSelected(false),
+            confirmOnSubmit = true,
         ) { pos ->
             if (pos >= 0 && pos < tracks.size) {
                 val value = tracks[pos]

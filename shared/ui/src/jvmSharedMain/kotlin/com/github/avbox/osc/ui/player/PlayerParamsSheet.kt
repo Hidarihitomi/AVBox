@@ -1,5 +1,7 @@
 package com.github.avbox.osc.ui.player
 
+import com.github.avbox.osc.ui.theme.cardContainer
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -55,7 +57,7 @@ fun PlayerParamsSheet(
         onDismissRequest = onDismiss,
         slideFromEnd = slideFromEnd,
         title = stringResource(Res.string.player_menu_more),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
     ) {
         Column(
             Modifier
@@ -84,7 +86,7 @@ fun PlayerParamsSheet(
                     onOptionSelected = onTabSelected,
                     modifier = Modifier.fillMaxWidth(),
                     style = SegmentStyle.Separated,
-                    containerColor = MaterialTheme.colorScheme.surfaceBright,
+                    containerColor = MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
                     pressMorph = true,
                 )
                 Spacer(Modifier.height(playerDim(PlayerDims.VS_30)))

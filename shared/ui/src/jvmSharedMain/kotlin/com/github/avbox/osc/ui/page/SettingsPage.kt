@@ -1,5 +1,13 @@
 package com.github.avbox.osc.ui.page
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import com.github.avbox.osc.ui.settings.SettingsLinks
+import com.github.avbox.shared.ui.resources.settings_about_fork
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -289,6 +297,7 @@ private fun AboutSheet(versionName: String, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            AboutForkText(modifier = Modifier.padding(top = 8.dp))
             Text(
                 text = stringResource(Res.string.settings_about_disclaimer),
                 style = MaterialTheme.typography.bodyMedium,
@@ -297,6 +306,34 @@ private fun AboutSheet(versionName: String, onDismiss: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+fun AboutForkText(
+    modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    linkColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+) {
+    val name = SettingsLinks.UPSTREAM_NAME
+    val notice = stringResource(Res.string.settings_about_fork, name)
+    Text(
+        text = buildAnnotatedString {
+            append(notice)
+            val start = notice.indexOf(name)
+            if (start >= 0) {
+                addLink(
+                    LinkAnnotation.Url(
+                        SettingsLinks.UPSTREAM_REPO,
+                        TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)),
+                    ),
+                    start, start + name.length,
+                )
+            }
+        },
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyMedium,
+        color = color,
+    )
 }
 
 private const val AboutSheetHeightFraction = 0.6f

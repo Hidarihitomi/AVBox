@@ -63,6 +63,8 @@
 
 ### 4.1 首页 tab(定稿)
 
+- Android 订阅源及搜索输入框玻璃按胶囊轮廓裁切，禁止外溢投影；分区「全部」与箭头使用普通次要文字色。首页统一使用 FloatingNavBar，直播入口居中并可隐藏，保留 COUI Sheet 模糊、正文采样和低版本底色回退。
+
 - **顶部区**(随内容滚动,不固定):左侧**订阅源胶囊**(圆角 20dp `cardContainer`,站点头像 / 接口 logo 兜底 + 源名 + ArrowDropDown,**宽度随源名自适应、上限 240dp**〔2026-09-12 由"占满剩余宽度"改为上限 220dp,2026-09-13 → 240dp〕;点击弹「订阅源」bottom sheet = 设置页卡位风格源列表 + 末组「配置接口」入口,2026-09-10 由源 chips 行收敛而来;**2026-09-23 起打开即定位到当前选中源**(逐项 lazy item + `scrollToItem`,无动画,同选集 / 音乐队列 sheet;代价 = 源间 2dp 与组间 20dp 改为随项带,该 LazyColumn 不能再挂统一 `verticalArrangement`);**2026-09-23 起支持站点查找** = 标题下常驻 `SearchField`(**与搜索页顶栏共用同一组件**,见 §5;胶囊 `ContinuousCapsule` + `glassTopBarSurface` —— 玻璃开启时取玻璃、弹层里取不到玻璃则回落 `cardContainer`(=`surfaceBright`),无描边、高 40dp),就地过滤已加载的站点(不联网、不重载):口径 = **站点名 或 接口地址**(`key` 常就是地址,仓里同名子源只给名字分不清)、忽略大小写、**保持原顺序**(不按相关度重排,否则选中项位置乱跳);搜索中不自动定位、清空后回到"定位当前源";无命中 = `LoadStateBox` 空态(160dp + `ic_empty_record`;空词下为空 = 压根没配订阅,文案走 `config_empty_subscribe`,只有非空词才说"没有匹配的站点"),「配置接口」入口不参与过滤、始终可点)+ 右侧搜索图标圆钮(40dp 正圆 `surfaceBright` → SearchActivity);**直播入口 = 导航栏中央动作钮**(2026-09-23 由首页右下角 FAB 迁入导航栏正中,见 §4.11;图标仍为 `ic_live_fab.xml`,源 `.tubiao/直播fab.svg`,2026-09-12 由 `Icons.Filled.LiveTv` 换成项目图标;原行首 chips 入口废止);切源后内容流整体刷新。**2026-10-07 追加:「订阅源」sheet 的搜索框右侧新增订阅源切换菜单** —— `SearchField` 的 `trailing` 槽挂 `AVBoxOptionMenuAction`(`ui/components/OptionMenu.kt`:⋮ 22dp / `ic_more_vert` / `clip(RoundedCornerShape(50))` / `padding(4dp)`,外观与搜索页顶栏那枚逐项一致),菜单内容 = **配置管理页「点播」段的订阅源列表**(`ui/page/ConfigManageViewModel.kt` 的 `vodSubscribes()`,与 `ConfigManageViewModel` 同一 `KVKeys.SUBSCRIBE_LIST` + `parseSubscribe` 口径,名字为空回落 url)—— 注意它**不是** sheet 里那份站点列表:sheet 换站点、菜单换订阅源,两者不重叠;当前订阅源带 `primary` 对勾(判据 = `url == KVKeys.API_URL || HistoryHelper.isApiLineSourceOf(url, API_URL)`,与配置管理页 `SubscribeCard` 的 inUse 同源,多仓/线路态也标得对);点一条 = `dismissAnimated()` 关 sheet + `AppBootstrap.switchVodSubscription(url)`(与配置管理页卡片开关同一条链路,没有另写切换实现);**命中 `BootGuard.isDisabledSource` 不切、只 Toast `toast_source_auto_disabled`** —— 沿用 §4.7 直播页那条例外(菜单里没有二次确认的位置,文案已指路配置管理页),**不要**为此把配置管理页的 `AVBoxAlertDialog` + `LocalSheetDismissThen` 编排抄一份;订阅源列表为空(直接手输地址的接口)时整颗 ⋮ 不渲染,免得点开是空菜单。状态由 `HomeViewModel.subscribeItems` / `activeSubscribeIndex` 提供(`init` 与 `loadHome()` 刷新 ⇒ 启动就绪、换源、任意 API 变更后都同步;**外加首页胶囊点击、打开 sheet 之前 `refreshSubscribes()` 再拉一次** —— 2026-10-07 补:配置管理页新增 / 改名 / 删除订阅源**不会换源**(`commitAdd` 只在首条时 `switchToVod`),没有这条拉取就永远显示旧列表、重启才更新;**不要**改成"让配置页发信号"的 push 路径,漏发一次即复发),UI 层不直接读 KV / `BootGuard` / `AppBootstrap`。
 - **内容流(2026-09-09 定稿,2026-09-10 补 Hero)**:LazyColumn 分区列表;首项 = **Hero 大卡轮播**(推荐前 5 部,Loading 态即用骨架占位首项防滚动锚点漂移)+ 推荐分区(Hero 已展示的前 5 部去重);其余分区 = 当前源的**全部分类**,每区 = 大号粗体标题行 + LazyRow 卡片行;标题行右侧**「全部 >」入口**(bodyMedium onSurfaceVariant + KeyboardArrowRight 18dp 胶囊,原 Tune 筛选控件已删)→ `PartitionListActivity` 二级页(3 列海报网格,全量分页 + Tune 筛选 sheet,FilterSheet 已移至 ui/components 复用);搜索结果源分区右侧同样「全部 >」(携带结果 JSON 进同一二级页,无筛选)。首页加载看门狗 20s 超时转「加载失败 + 重试」(2026-09-11;延时 2026-09-22 由 45s 校正为实际的 20s)。
 - **首屏加载闸门(2026-09-22 已确认,对齐上游 fongmi `VodFragment`)**:整屏 `ContainedLoadingIndicator` 只等"接口配置就绪 + 分类到齐 + 推荐位出结果"(`HomeViewModel.pageLoading` = `bootReady && sortsLoaded && rec != Loading`),**各分类第一页不再计入首屏** —— 谁先回来谁先出,未回的分区用各自骨架屏占位(竖向网格骨架预留卡片标题行高,骨架→卡片不跳动)。上游同语义:转圈只覆盖 `homeContent`(分类 + 推荐),分类页自己的 `progressLayout` 独立 loading;旧口径(等所有分区到齐)会被最慢的那个分类拖住整屏。看门狗保留,并改为**按请求计时**(`requestPartition` 每次重新武装:20s 未回即把该分区转「加载失败 + 重试」)—— **不能在开闸时 `cancel()`**:首屏分区尚未回来时取消掉,它的超时就再也没有 Error 出口。
@@ -82,6 +84,10 @@
 
 ### 4.2 记录 tab(历史 / 收藏合并;2026-10-07)
 
+- 记录播放按钮保留主题底色，播放三角固定白色。
+
+- Android 使用 COUI 折叠大标题与透明渐进模糊，保留历史／收藏分段和顶栏管理按钮。
+
 - **结构(2026-10-07)**:历史与收藏合并为**同一个 tab「记录」**,页内用**顶部常驻分段控件**切左右两段(左「历史」/ 右「收藏」)—— 与配置管理页「点播 / 直播」同一套:`CapsuleSegmentedButton`(`style = SegmentStyle.Track`,`containerColor = surfaceContainer`,距屏 16dp、`top = topPad + 8dp`)+ `AnimatedContent` 左右滑动(`fadeIn` + `slideInHorizontally`,位移 `full / 4`)。**两段各挂一颗描边图标**(`iconPainter` = `ic_tab_history` / `ic_tab_collect`,与主题设置页深浅模式、播放参数面板两颗分页胶囊同一先例 —— 走 `SegmentContent` 里 `Icon(painter)` 的**固有尺寸 24dp**,不额外指定大小;`ic_tab_history` 曾是历史 tab 的图标,改名后留作本页的历史语义图标)。⚠️ 这两颗图标**不改变控件高度**:内容高 = `max(图标 24dp, label 20dp)` = 24dp,叠加 `TrackContentPadding` 垂直 4dp 仍小于 `ToggleButtonDefaults.MinHeight`(=`ButtonSmallTokens.ContainerHeight` = 40dp)的夹持 ⇒ 总高仍是 4+40+4 = **48dp**,与配置管理页一致。**顶栏只有一条**(标题「记录」+ 右侧管理钮),顶栏**随滚动收起**(走默认的 `exitUntilCollapsed`,与「我的」/「追剧」同款);两个列表只负责内容渲染,`LazyListState` / `LazyGridState` 上提到 `RecordsPage`,切分段回来仍各自保留滚动位置。
 - **编辑态与对话框上提(2026-10-07,与配置管理页同构)**:两个列表的 `editMode` / 选中集合 / `BackHandler` / 三个 `ConfirmDeleteDialog` 全部归 `RecordsPage`,**且按分段分开持有** —— 历史选中集 `Set<String>`(`HistoryViewModel.key` = `sourceKey|id`)、收藏选中集 `Set<Int>`(`VodCollect.id`),两者类型不同,故保留两套并行状态而不是造统一选中模型。**切分段即退出编辑态并关闭对话框**(否则另一个列表残留选中、两个 `BackHandler` 互抢返回键);分段共享同一条顶部动作区,`targetState = editing && canEdit`(`canEdit` = 历史 `!incognito && items.isNotEmpty()`、收藏 `items.isNotEmpty()`,与合并前逐条一致)。⚠️ **刷新后的置顶信号 `scrollSignal` 先记 pending、等切到该分段(列表已组合)再消费** —— 不能在列表未组合时对游离的 `LazyListState` 调 `animateScrollToItem`。
 - **视觉**:标题行 = 左上角「记录」大标题(`headlineSmall` 24sp/700;2026-09-09 由 titleLarge 18sp 改,已定)+ 右侧「管理」;标题下方接分段控件,再下方:历史 = 单列卡片列表(2026-09-09 已定:每条观看记录用 **22dp 圆角卡片容器**包裹(`cardContainer` 底色,距屏幕边 16dp,卡片间距 12dp;⚠️ 本行原写"28dp 圆角"是 2026-09-09 的旧值,代码实际长期是 16dp,**2026-10-14 由用户指定改为 22dp**,海报圆角 **12dp**(同日三/四轮由 22dp 降)、右侧圆钮直径 34dp,见下方 2026-10-14 条);卡内左 2:3 海报缩略图,右侧文字**四段垂直分布**(2026-09-09 起为三段、**2026-10-14 改四段**:名称上/「第xx集 · 看到 xx%」/进度条/「x 小时前 · 源名」,列与海报等高 SpaceBetween;源名取 ApiConfig.getSource(sourceKey).name,无则回退 sourceKey(源名与观看时间 = **卡片底部同一行**「x 小时前 · 源名」,见下方 2026-10-14 条;源不可用仍走 `error` 色并附 `source_unavailable`)));收藏 = 双列 2:3 海报网格(与首页卡片同风格)。点击进详情。
@@ -97,6 +103,13 @@
 - **历史/追剧卡片进度条恒显示(2026-10-14 同日晚,方案 A 用户拍板)**:`HistoryRow` / `FollowRow` 的进度条行不再依赖「有百分比或能解析集数」,**凡在列表里的条目一律显示**(追剧页同时去掉 `history != null` 门槛);填充降级链 = `PlaybackProgress` 百分比 → 集进度 `(playIndex+1)/N` → **空轨道(0 填充,`surfaceContainerHighest` 轨道本身可见)**。右侧文案降级:集数「第x集/共y集」→ 百分比 → 追剧未看过(`history == null`)复用 `following_not_watched`(**零新增文案**);历史条无百分比且无集数时右侧**不放文字**(不放假的「看到 0%」)。⚠️ 数据端不会写 0%(`WatchProgressRules` 要求 ≥min(30s, 片长×30%) 才落库),空轨道 ≠ 真实 0 进度,只是中性占位;**不得用放宽写入门槛的方式消灭空轨道**(与「算看过=平滑推进 ≥1s」口径冲突,已否)。⚠️ 上条「追剧页不同步改」仅限该条的底行/播放徽标;本条恒显进度条两页同步改。
 
 ### 4.3 我的 tab(原「设置」tab,2026-10-07 随图标一起改名；页面内容不变)
+
+- 启动页、历史上限、DoH 单选菜单锚定到触发选项；四个二级页共用加大的折叠标题。
+
+- Android 记录、追剧和「我的」共用 COUI 折叠大标题，展开 36sp、折叠 26sp，透明顶栏渐进模糊滚动列表；上滑缩小标题，回到顶部展开。
+- 首页长按订阅源进入「重置 / 排序 / 保存」。拖动时手指停在列表上下 64dp 内持续滚动，越靠边越快。轻点手柄可置顶、上移、下移、置底或指定位置（从 1 起）。筛选时只重排匹配项。重置预览当前订阅原序，仅保存时写入，关闭放弃。动画推荐优先采用 TMDB 动画海报，无可信匹配时使用原图。
+- Android 播放设置与偏好设置保留 COUI 分组自身的标题留白，组间额外间距统一为 8dp。首页右上角搜索设置与订阅源共用 COUI BottomSheet 效果；海报样式固定，精确匹配使用设置页开关，站点仍为双列。
+- Android 独立开关和共享设置行统一使用 CouiThemeSwitch，沿用主题强调色和禁用状态。整行响应点击时，开关本身不另设点击回调。桌面端保留 Material 开关。
 
 - **页面大标题**(2026-09-09;2026-10-07 文案由「设置」改「我的」):左上角「我的」,`headlineSmall` 24sp/700,与记录页标题同角色;标题下方接分组卡片列表(间距 12dp)。⚠️ 标签与标题共用 `tab_mine`(原 `settings_title` 已删),改文案只改这一条。⚠️ 本文其余处写的「设置 tab」指的仍是本页(页内分组、入口行、`SettingsIconBadge` 等一概未变),只是导航栏与页首的显示名改成了「我的」。
 - **顶部应用信息卡**(2026-10-03 改版,参照「徽章 + 版本胶囊」样式图):`AppInfoHeaderCard`(`ui/page/SettingsAppInfoCard.kt`,同日由 `SettingsPage.kt` 拆出 —— 原文件已 507 行,超审查 spec 的 500 行阈值);圆角仍 **32dp**(2026-09-27 由 28dp 调,与全 App 卡片口径一致,不跟参照图的 ≈50dp),底色**改为平色 `primaryContainer`**(原 primaryContainer→tertiaryContainer 渐变作废)。结构 = 上行「**scalloped 徽章** 76dp:`MaterialShapes.Cookie12Sided`(与 `SettingsIconBadge` 的 `Cookie7Sided` 同一套 expressive shape API)+ `surfaceBright` 底 + `ic_launcher_foreground`(`onPrimaryContainer` 着色、`.size(76.dp).scale(1.26f)` —— 该矢量图形只占画布 48.5%,放大后图形 ≈ 徽章直径 60%,与参照图同比例)+ 20dp 间距 + App 名(`headlineMedium` Bold)(**2026-10-10 按用户要求:App 名由 AVBox 改为 AudioVideoBox(硬编码纯 ASCII 品牌名,不涉 i18n 硬编码闸门;`app_name` 与投屏提示里的 AVBox 未动;字号 `fontSize = 24.sp` **局部覆盖**(库默认 28sp → 26sp → 终值 24sp;**26sp 时标题在卡内折行**,24sp 按宽度推算可单行;不动 `headlineMedium` 本身与其它同级文本))**;标语行**当天删除后于 2026-10-10 晚按用户要求恢复 = 副标题「一款开源的视频播放器」**(`settings_app_tagline` 复用同名 key、四语重写:简中「一款开源的视频播放器」/ 英「Open-source video player」/ 台「一款開源的影片播放器」/ 港「一款開源的視頻播放器」(港层新增差异条目);样式取 `bodyMedium` 14sp 而非原 `bodyLarge` 16sp —— 新文案更长,16sp 下英文 ≈205dp / 中文 ≈160dp 对标题列 ~184dp 可用宽会折行,14sp 英文 ≈160dp / 中文 ≈140dp 单行))」;下行 = 整宽**版本胶囊**(圆角 24dp、`surfaceContainerLow` 底、内边距 20dp/8dp:行首 28dp 图标**复用播放设置页的「解码方式」图标 `ic_play_decode`** + 文案列「「应用版本」(`settings_app_version`,当日新增,标签 75% alpha)+ `版本名`(`titleLarge` 但 2026-10-10 起局部 `fontSize = 16.sp` 覆盖(原 18sp 观感偏大),裸版本名如 `1.2.0`,**不含 versionCode** —— 当日按要求去掉参照图那种 `(209)` 构建号)」)。⚠️ 徽章与胶囊刻意取 **surface 系 role 而非卡片自身的 `onPrimaryContainer`/`primaryContainer`** —— 两者要在卡片底色上"浮起来",且浅色/深色/纯黑三档主题都成立,别改成硬编码白色。版本号读数改用项目既有 `util/DefaultConfig.appVersionName`(原 `SettingsPage` 的内联 `getPackageInfo` + try/catch 已删);版本名为空时显示 `-`。
@@ -125,6 +138,8 @@
 - **预设色卡的行标题已删(2026-09-26,追问后确认 = 只删卡内那行标题、保留 8 个色卡)**:`PresetSeedsRow` 原本自带的 `Text(theme_preset_palette)` + 12dp `Spacer` 一并去掉,该卡直接显示色卡网格(外层 `Column` 随之删除)。根因是**简体值填错**:`theme_preset_palette` 的英文是 `Preset Palette`、繁体是「預設色卡」,只有简体写成了「主题颜色」⇒ 与组标题同文案,`i18n_check_keys.py` 报 SAME-VALUE-MULTI-KEY;行标题删掉后该 key 无引用,**三语声明一并删除**(`values/`、`values-en`、`values-b+zh+Hant` 各 1 行;HK 差异层本来没有)。⚠️ 该卡现在**没有行标题**,靠组标题「主题颜色」表意;若日后想恢复标题,英文/繁体可直接沿用旧值,简体用「预设配色」。
 
 ### 4.4 详情 / 播放页(2026-09-07 实施,2026-09-11/12 补丁定稿,2026-09-19 加音乐页入口)
+
+- Android 详情页使用 COUI 折叠标题及透明渐进模糊，切入播放时隐藏。全屏投屏、字幕、弹幕、视轨和音轨侧栏固定居中标题，两侧胶囊文字与标题同色，左侧取消，右侧依次为刷新、重置、重置、确定、确定。选轨复用订阅源的单选行，仅确认变更时切换；字幕与弹幕仍实时生效。
 
 - **详情页小窗海报直线精修(2026-11-04,A 方案试用,替换 B 浅弧线)**:撤掉 16dp 弧线偏移,恢复直线位移。`inlineSettleProgress` 在归一化运动段首尾各 **10%** 用局部三次 Hermite `u²(2-u)` 将端点速度接到 0,与中段以相同位置和斜率衔接;中间 **80%** 保持原映射,不叠加全程 smoothstep。海报位移与尺寸、播放器滑入、头部高度和圆角继续共用该进度;保留 **400ms / 320ms + FastOutSlowInEasing**、**0.12–0.92** 运动区间、同帧交接与 Inline 稳态图片常驻修复,不新增回弹、旋转或透明度动画。
 
@@ -272,6 +287,8 @@
 
 ### 4.6 搜索页(原则已定)
 
+- Android 顶栏图标胶囊和搜索框共用 48dp 高度与 COUI 浮动玻璃材质，不加描边。阴影与模糊共用同一表面的实测边界和形状，不单独指定阴影宽高。Android 12、13 保留背景模糊，低版本或无采样源时回退为半透明底色。搜索框文字和光标不参与采样，搜索历史和热搜榜标题不加前置徽标。
+
 顶部 TextField + 系统输入法(删自绘键盘 SearchKeyboard);搜索历史 chips;各源结果分区;快搜功能已删除(2026-09-09),同名/换源需求由详情页换源行承担。**求解中进度 = 波浪线不定长 `LinearWavyProgressIndicator`**(2026-09-11,替代 LinearProgressIndicator;左右 16dp 与搜索框对齐、上下各 12dp 留白,不贴搜索控件与下方卡片)。**结果源筛选**(2026-09-11):进度条下方**横向滑动 FilterChip 行**(「全部」+ 所有有结果的源,单选;再点已选中的源 = 取消筛选回「全部」;仅 1 个源时整行不显示),仅过滤下方分区显示,不触发重搜;发起新搜索(含历史 chip/热搜/外部带标题进入)时筛选重置为「全部」。**空态文案居中**(2026-09-11):「搜索历史」卡片的「暂无搜索历史」与「热搜榜」卡片的「暂无热搜数据」由靠左改居中(`Modifier.fillMaxWidth()` + `textAlign = TextAlign.Center`)。
 
 - **搜索记录区内部可以有过渡(2026-09-26)**:「记录 chips ↔ 暂无搜索历史」之间用 `AnimatedContent`(`contentKey` = `isEmpty`,`SizeTransform(clip = false)`)交叉淡入淡出,清空 / 删到最后一条不再硬切。⚠️ 与上一条的分区级硬切换**不冲突**:这里只在「搜索历史」卡片内部、且只在"有记录 ↔ 无记录"这一次跃迁时叠绘,不是两棵全屏子树;真机上若仍见卡顿感,按上条口径退回硬切。**列表内部删单条(chips 仍在)无动画** —— `FlowRow` 非 lazy,没有 `animateItem` 等价物,做逐条淡出/位移需引入 `LookaheadScope + animatePlacement`(项目内暂无先例)。
@@ -279,11 +296,15 @@
 - **结果展示方式:默认竖排(2026-09-21 用户改定)**:两种排版都实现,`AnimatedContent` 在两者间切(各带一次 spring 位移+淡入,**这处动画保留**,与上面"闲置区↔结果区不加过渡"不冲突):
   - **竖排(默认)** = `RailResults`,左侧 140dp 站点栏(`SearchRailWidth`)+ 右侧结果列表;横排 = `SearchListResults`,各源分区 + 横向卡片行。
   - **左侧站点栏只列「有结果的源」(2026-10-07 改为与 fongmi 一致)**:取数 = `ui/SearchHits.kt` 的 `SearchHits.sources()`(先滤掉 `videos` 为空的源、再按 `arrivedAt` 到达顺序);栏内恒为「全部」+ 命中源,**不再**预占参搜源、**不再**有 Pending 转圈 —— 求解中的唯一指示 = 右侧列表顶部那条波浪线;没搜到的源不进栏(因此栏序是"新源只往后加、已有项不跳位)。横排的 `done` 走同一函数(源集合与顺序都一致,横排分区由"配置顺序"变为"到达顺序"),与本节首段「「全部」+ 所有有结果的源」口径统一。对照实现 = fongmi 移动端 `CollectFragment.setCollect`(`result.getList().isEmpty() ⇒ return`,再由 `Collect.create` 追加;`Collect.all()` 恒为第 0 项)与 TV 端 `CollectActivity` 同款判据。代价 = 左栏不再反映"哪些源还在搜 / 已挂",全空时的空态文案由 `SearchResultsContent` 兜底(fongmi 那侧只剩「全部」+ 空白列表)。
-  - 切换入口 = 搜索框 `trailing` 槽位那颗 ⋮(`LayoutSwitchAction` → `DropdownMenu`,`SearchScreens.kt`);取值/落库 = `net/SearchSettings.kt` 的 `resultLayout()` / `setResultLayout()`,KV 键 `search_result_layout`(未登记 `KVKeySpec`,**读取必须带默认值**)。
+  - 切换入口 = Android 搜索框右侧独立胶囊（`CouiChoiceMenu` 锚点菜单）、桌面搜索框 `trailing` 槽位的 ⋮(`LayoutSwitchAction` → `DropdownMenu`);取值/落库 = `net/SearchSettings.kt` 的 `resultLayout()` / `setResultLayout()`,KV 键 `search_result_layout`(未登记 `KVKeySpec`,**读取必须带默认值**)。
   - ⚠️ **默认值方向与首页相反,别"顺手统一"**:搜索页默认**竖排** ⇒ 判据写成"显式 `horizontal` 才横排,其余(含键不存在)一律竖排";首页 `home_layout` 自 **2026-10-08 起默认 `Horizontal`(沉浸)**,两个键各管各的、互不影响。改默认值会让"从未切过"的用户跟着变(显式选过的用户保持自己的选择)—— 2026-09-21 就是这么从横排改成竖排的,2026-10-08 首页又反向改回横排。同一日起分段标签由"横向展示 / 竖向展示"改为**「沉浸 / 普通」**(`search_layout_horizontal` / `search_layout_vertical`,四语同改;key 名仍按横/竖命名,不跟着标签改)。
   - 切换展示方式时 `LaunchedEffect(resultLayout)` 会把结果源筛选重置为「全部」。
 
 ### 4.7 配置管理页(2026-09-11 定稿,五轮迭代;2026-09-12 起点播/直播分段)
+
+- Android 配置管理、主题设置、播放设置和偏好设置共用 COUI 折叠大标题。展开时返回键与操作按钮在标题上方，折叠后与标题同行。
+- 二级页完全折叠后使用和缩放终点一致的 24sp 标题。播放设置和偏好设置的单选项使用 COUI 行锚点菜单；重启确认、预热警告和文本输入仍用对话框。
+- 折叠顶栏使用 COUI 的标题缩放、跟手滚动和松手吸附。记录、追剧、我的及二级页正文固定折叠态留白，按同一动画进度平移；不逐帧重建列表间距。
 
 - **定位**:全 App **唯一的源添加/管理入口**(设置 tab 原「接口配置」「接口历史」已删)。
 - **入口**:设置 tab「配置与数据」→「配置管理」→ `ConfigManageActivity`(portrait);首页引导态按钮、订阅源 sheet 末组行同样跳此页。
@@ -305,6 +326,8 @@
 - **换源必须连带作废"源级"会话缓存(2026-09-13 修)**:`AppBootstrap.onApiUrlChanged()` 除作废内存配置/广播/重载外,还必须清搜索页的会话级"勾选搜索源"缓存(`SearchViewModel.clearCheckedSources()`)。原因:那份缓存按**源 key** 记,而源 key 只对**它所属的源集合**有意义 —— 换源后拿旧 key 过滤新源列表,搜索会被悄悄窄化到"新旧源共有的那几个源"(实测只剩一个源能搜到,重启才恢复)。配套不变量:`SearchHelper.isSelectionStale()` 保证"选择 ⊆ 当前源 key 集合",搜索页每次装载都校验一次(不能只判 `== null`)。
 
 ### 4.8 主题设置页(2026-09-11 定稿,沿用参考实现;视觉细节见 §5)
+
+- Android「外观与主题」不提供玻璃模糊开关。COUI 顶栏保留渐进模糊，首页底栏按系统能力启用模糊，不受旧开关值影响。桌面端设置独立保留。
 
 - **状态**:单例 `object AppThemeState`(KV 5 键 `THEME_SOURCE`/`THEME_MODE`/`THEME_SEED`/`THEME_PALETTE_STYLE`/`THEME_PURE_BLACK`,`mutableStateOf` 向全 App 广播);**不建 ViewModel**(进程级状态,页面只"读状态 + 下发 intent")。
 - **能力**:取色来源(系统取色 / 自定义种子色)、深浅模式(跟随系统 / 浅色 / 深色)、深色纯黑(OLED,仅深色生效)、预设色卡 + 自定义种子色(HSV 取色器)、配色风格(materialkolor `PaletteStyle` 9 种);改动**即时全局生效**。⚠️ **默认种子色 = 红卡**(2026-10-07 由蓝改红;`DefaultSeedArgb` 现在**直接引用** `PresetSeeds` 里的红项,不再各写一份字面量 —— 高亮判据是 `currentSeed == argb` 的**纯值比较**,两处一旦不同步就会"一张卡都不亮")。但「自定义主题」默认仍是关的,所以这个默认**只体现为"红卡带选中描边"**:真正生效的配色按来源走(系统取色在 12+ 跟壁纸、12 以下落 M3 基线紫;只有切到自定义才轮到这颗种子色)。
@@ -427,6 +450,8 @@
 - **⚠️ 别指望拖动把页面从 0 拖到 3 走满全程**:拖动灵敏度改用槽位步长(`contentStride / slotCount`),而页面只有 4 个、槽位有 5 个 —— 这是有意的(拖一格 = 切一页),不要"顺手"改成页面步长。另外**松手永远落在"页"上**:`onDragStopped` 里 `targetValue.round()` 是页面下标,所以胶囊停在动作槽上方时松手,会吸附到相邻的 记录 / 追剧,不会"选中直播"。
 
 ### 4.12 追剧 tab(2026-10-07 落地,取代当日早些时候的占位页)
+
+- Android 使用 COUI 折叠大标题与透明渐进模糊，保留星期筛选和顶栏管理按钮。
 
 - **定位 = 第二个收藏页**:只做「追剧记录 + 更新日/更新时间日程」,**不做更新检测、不发系统通知**(不调详情/更新接口、不用 WorkManager/AlarmManager)。页面文案只描述用户自己设的"更新日/更新时间",**不得出现"已更新 / 有更新"的暗示**;卡片上的时间**只读**(就地编辑留二期)。
 - **存储**:Room 表 `vodFollow`(`data/VodFollow.kt`:`vodId`/`sourceKey`/`cid`/`name`/`pic`/`addedTime`/`updateDays`/`updateHour`),`@Database` version 1→2 + `MIGRATION_1_2`(`data/AppMigrations.kt`,`createSql` 逐字取自 `app/schemas/com.github.avbox.osc.data.AppDataBase/2.json`);**库文件名 `tvbox.v4.db` 不变**(`DB_FILE_VERSION` 仍 4)⇒ 老库原地迁移,历史/收藏/进度/缓存全保留 —— 这是本项目**首次用正规迁移替代"换库文件名"**。⚠️ 反过来:**装了新包(库 v2)再装回旧包(编译期 v1)会被 Room 判为降级并抛异常**,需清数据(仅影响开发期 `adb install -r -d`,用户端正常升级不受影响)。`updateDays` = 逗号分隔、**0 = 周一 … 6 = 周日**,编解码在 `data/FollowDays.kt`(纯函数 + `FollowDaysTest`;转换陷阱是 `Calendar.DAY_OF_WEEK` 的 1 = 周日,而本项目用 `java.time`);**不存**集数基准 / 最后检测时间(不做更新检测,存了就是死字段)。

@@ -206,7 +206,7 @@ object ConfigParser {
         val liveSettingItemList = ArrayList<LiveSettingItem>()
         for (i in 0 until livesGroups.size()) {
             val jsonObject = livesGroups.get(i).asJsonObject
-            val name = if (jsonObject.has("name")) jsonObject.get("name").asString else "线路" + (i + 1) // i18n: keep(数据默认名,进 bean 且被 ConfigParserTest 锁定)
+            val name = if (jsonObject.has("name")) jsonObject.get("name").asString else "线路" + (i + 1) // i18n: keep
             val liveSettingItem = LiveSettingItem()
             liveSettingItem.itemIndex = i
             liveSettingItem.itemName = name

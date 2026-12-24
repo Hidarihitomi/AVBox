@@ -36,33 +36,40 @@ private val DANMU_SPEEDS = listOf(2.4f, 1.8f, 1.5f, 1.0f)
 
 @Composable
 fun DanmuSettingSheet(sheet: DanmuSettingSheetState, onDismiss: () -> Unit) {
-    PlayerDialog(onDismiss = onDismiss) {
+    val settings = remember(sheet) { sheet.settings() }
+    var colorIdx by remember(sheet) { mutableIntStateOf(if (settings.randomColor) 1 else 0) }
+    var speedIdx by remember(sheet) { mutableIntStateOf(DANMU_SPEEDS.indexOf(settings.speed).coerceAtLeast(0)) }
+    var size by remember(sheet) { mutableIntStateOf(Math.round(settings.sizeScale * 10)) }
+    var line by remember(sheet) { mutableIntStateOf(settings.maxLine) }
+    var alpha by remember(sheet) { mutableIntStateOf(Math.round(settings.alpha * 100)) }
+    val resetSettings: () -> Unit = {
+        sheet.onReset()
+        val reset = sheet.settings()
+        colorIdx = if (reset.randomColor) 1 else 0
+        speedIdx = DANMU_SPEEDS.indexOf(reset.speed).coerceAtLeast(0)
+        size = Math.round(reset.sizeScale * 10)
+        line = reset.maxLine
+        alpha = Math.round(reset.alpha * 100)
+    }
+    PlayerDialog(
+        onDismiss = onDismiss,
+        scrollSideContent = true,
+        sideHeader = {
+            PlayerSideHeader(stringResource(Res.string.danmu_settings), stringResource(Res.string.theme_reset), resetSettings)
+        },
+    ) {
         val dismissThen = LocalPlayerSheetDismissThen.current
         SheetPanel(width = playerDim(PlayerDims.VS_520)) {
-            val settings = sheet.settings()
-            var colorIdx by remember { mutableIntStateOf(if (settings.randomColor) 1 else 0) }
-            var speedIdx by remember {
-                mutableIntStateOf(DANMU_SPEEDS.indexOf(settings.speed).coerceAtLeast(0))
-            }
-            var size by remember { mutableIntStateOf(Math.round(settings.sizeScale * 10)) }
-            var line by remember { mutableIntStateOf(settings.maxLine) }
-            var alpha by remember { mutableIntStateOf(Math.round(settings.alpha * 100)) }
-            Spacer(Modifier.height(playerDim(PlayerDims.VS_24)))
-            SheetHeaderRow(title = stringResource(Res.string.danmu_settings)) {
-                SheetTextAction(
-                    text = stringResource(Res.string.theme_reset),
-                    padding = 0.dp,
-                    fontSizeMm = PlayerDims.TS_22,
-                    onClick = {
-                        sheet.onReset()
-                        val reset = sheet.settings()
-                        colorIdx = if (reset.randomColor) 1 else 0
-                        speedIdx = DANMU_SPEEDS.indexOf(reset.speed).coerceAtLeast(0)
-                        size = Math.round(reset.sizeScale * 10)
-                        line = reset.maxLine
-                        alpha = Math.round(reset.alpha * 100)
-                    },
-                )
+            if (!LocalPlayerSidePanel.current) {
+                Spacer(Modifier.height(playerDim(PlayerDims.VS_24)))
+                SheetHeaderRow(title = stringResource(Res.string.danmu_settings)) {
+                    SheetTextAction(
+                        text = stringResource(Res.string.theme_reset),
+                        onClick = resetSettings,
+                        padding = 0.dp,
+                        fontSizeMm = PlayerDims.TS_22,
+                    )
+                }
             }
             Spacer(Modifier.height(playerDim(PlayerDims.VS_12)))
             val postSettings: (Boolean) -> Unit = { forColor ->

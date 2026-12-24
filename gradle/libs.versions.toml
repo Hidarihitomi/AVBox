@@ -4,7 +4,7 @@ chaquopy = "17.2.0"
 compileSdk = "37"
 compileSdkMinor = "2"
 ndk = "27.2.12479018"
-minSdk = "24"
+minSdk = "31"
 targetSdk = "37"
 kotlin = "2.5.0"
 ksp = "2.3.13"
@@ -55,7 +55,7 @@ coil = "3.6.3"
 materialColorUtilities = "6.1.0"
 shapes = "1.2.1"
 capsule = "2.1.3"
-miuix = "0.9.5-rc06"
+coui = "17.0.1"
 jetbrainsAnnotations = "26.1.0"
 jna = "5.19.1"
 bcprov = "1.87"
@@ -133,13 +133,9 @@ material-color-utilities = { group = "com.materialkolor", name = "material-color
 compose-material-ripple = { group = "org.jetbrains.compose.material", name = "material-ripple", version.ref = "composeMultiplatform" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "shapes" }
 capsule = { group = "io.github.kyant0", name = "capsule", version.ref = "capsule" }
-miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
-miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur", version.ref = "miuix" }
-miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass", version.ref = "miuix" }
-miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference", version.ref = "miuix" }
-miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav", version.ref = "miuix" }
-miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material", version.ref = "miuix" }
-miuix-icons-symbol = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol", version.ref = "miuix" }
+coui = { group = "io.github.itoseo", name = "coui", version.ref = "coui" }
+coui-material3 = { group = "io.github.itoseo", name = "coui-material3", version.ref = "coui" }
+coui-icons = { group = "io.github.itoseo", name = "coui-icons", version.ref = "coui" }
 jetbrains-annotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrainsAnnotations" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 bcprov-jdk18on = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bcprov" }

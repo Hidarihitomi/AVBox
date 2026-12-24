@@ -14,6 +14,40 @@ import org.junit.Test
 
 class PlayerUiStateOverlayTest {
 
+    @Test
+    fun dismissingTrackPreviewAndConfirmingOriginalLeavePlaybackAlone() {
+        val state = PlayerUiState()
+        val dialog = SelectDialogState("Track", listOf("A", "B"), 0, confirmOnSubmit = true) {
+            error("Unexpected track change")
+        }
+        state.openSelectDialog(dialog)
+        val preview = PendingTrackSelection(dialog)
+        preview.select(1)
+        assertEquals(1, preview.index)
+        state.dismissSelectDialog()
+        assertNull(state.selectDialog)
+        val reopened = PendingTrackSelection(dialog)
+        assertEquals(0, reopened.index)
+        reopened.select(1)
+        reopened.select(0)
+        reopened.confirm()
+    }
+
+    @Test
+    fun onlyLastValidTrackCommitsOnce() {
+        val applied = mutableListOf<Int>()
+        val dialog = SelectDialogState("Track", listOf("A", "B"), -1, confirmOnSubmit = true) { applied.add(it) }
+        PendingTrackSelection(dialog).confirm()
+        val preview = PendingTrackSelection(dialog)
+        preview.select(0)
+        preview.select(1)
+        preview.select(2)
+        assertTrue(applied.isEmpty())
+        preview.confirm()
+        preview.confirm()
+        assertEquals(listOf(1), applied)
+    }
+
     private fun pictureParams() = PictureParamsState(
         preset = PicturePreset.Original,
         tuning = PictureProfile(),

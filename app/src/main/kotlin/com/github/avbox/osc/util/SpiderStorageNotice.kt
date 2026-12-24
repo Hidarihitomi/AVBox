@@ -2,7 +2,7 @@ package com.github.avbox.osc.util
 
 import android.app.Activity
 import android.os.SystemClock
-import android.widget.Toast
+import com.github.avbox.osc.platform.toast.AndroidToast
 
 import com.github.avbox.osc.R
 
@@ -46,6 +46,6 @@ object SpiderStorageNotice {
         if (PermissionHelper.isStorageGranted(activity)) return
         shown = true
         AppLog.i("echo-storage-asked-by-spider")
-        Toast.makeText(activity, R.string.toast_storage_asked_by_spider, Toast.LENGTH_LONG).show()
+        AndroidToast.show(activity.getString(R.string.toast_storage_asked_by_spider), true)
     }
 }

@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""PlayState 单一真源门（playstate_gate）。
 
-口径（skill/review/refactor-plan-20261007.md）：
-- 判定域 = 与其余门禁一致的全判定域（`app/src/main`、`app/src/python`、`shared/*/src/*Main`），
-  避免旧 int 面从 shared 回流；历史脚本只扫 `app/src/main`，此处扩大为全域。
-- 五类旧 int 面模式零命中：`AppPlayerView.STATE_`、`currentPlayState`、`curPlayState`、
-  `fromLegacy` / `toLegacy`、`OnStateChangeListener`（注释与字符串内不计）；
-- 存量已归零：任一命中即 FAIL，不设基线。
-
-用法：
-  python .tools/playstate_gate.py            # 校验（exit 0 = PASS）
-  python .tools/playstate_gate.py --detail   # 逐条打印命中行
-"""
 
 import argparse
 import re

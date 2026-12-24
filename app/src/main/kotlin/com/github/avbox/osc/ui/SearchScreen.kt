@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -29,10 +30,15 @@ import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.github.avbox.osc.ui.components.AppTopBarScaffold
+import com.github.avbox.osc.ui.components.CouiTopBarScaffold
+import com.github.avbox.osc.ui.components.CouiBarIconButton
 import com.github.avbox.osc.ui.components.SearchField
 import com.github.avbox.osc.ui.components.VodCardMenu
-import com.github.avbox.osc.ui.components.glassTopBarSurface
+import com.github.avbox.osc.ui.components.CouiBarCapsuleSize
+import androidx.compose.ui.draw.clip
+import com.github.avbox.osc.ui.components.CouiChoiceMenu
+import com.github.avbox.osc.ui.components.couiNavBarCircle
+import com.github.avbox.osc.util.SearchLayout
 import com.github.avbox.osc.ui.components.rememberVodCardMenuState
 import com.github.avbox.osc.ui.page.jumpToSearch
 import com.github.avbox.osc.ui.page.openVodCardOrDetail
@@ -100,8 +106,9 @@ fun SearchScreen(
         vm.search(t)
     }
 
-    AppTopBarScaffold(
+    CouiTopBarScaffold(
         collapseEnabled = false,
+        actionEndPadding = 4.dp,
         titleContent = {
             SearchField(
                 query = query,
@@ -109,29 +116,39 @@ fun SearchScreen(
                 onSearch = { submit(query) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp),
-                trailing = {
-                    LayoutSwitchAction(
-                        selected = resultLayout,
-                        onSelect = vm::setResultLayout,
-                    )
-                },
+                    .padding(horizontal = 4.dp)
+                    .height(CouiBarCapsuleSize),
+                surface = Modifier.clip(CircleShape).couiNavBarCircle(),
             )
         },
         navigationIcon = {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .glassTopBarSurface(CircleShape, MaterialTheme.colorScheme.surfaceBright)
-                    .clickable { onClose() },
-                contentAlignment = Alignment.Center,
-            ) {
+            CouiBarIconButton(onClick = onClose) {
                 Icon(
+                    modifier = Modifier.size(22.dp),
                     painter = painterResource(Res.drawable.ic_arrow_left),
                     contentDescription = stringResource(Res.string.common_back),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
                 )
+            }
+        },
+        actions = {
+            val layouts = listOf(SearchLayout.Horizontal, SearchLayout.Vertical)
+            CouiChoiceMenu(
+                labels = listOf(
+                    stringResource(Res.string.search_result_layout_horizontal),
+                    stringResource(Res.string.search_result_layout_vertical),
+                ),
+                selectedIndex = layouts.indexOf(resultLayout),
+                onSelected = { vm.setResultLayout(layouts[it]) },
+            ) { open ->
+                CouiBarIconButton(onClick = open) {
+                    Icon(
+                        modifier = Modifier.size(22.dp),
+                        painter = painterResource(Res.drawable.ic_more_vert),
+                        contentDescription = stringResource(Res.string.search_result_layout),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         },
     ) { topPad, _ ->
@@ -155,6 +172,7 @@ fun SearchScreen(
                     onSearch = { submit(it) },
                     onClearHistory = { vm.clearSearchHistory() },
                     onRemoveHistory = { word -> vm.removeSearchHistory(word) },
+                    showSectionIcons = false,
                 )
             } else {
                 SearchResultsSection(

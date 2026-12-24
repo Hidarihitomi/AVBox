@@ -63,8 +63,8 @@ object TmdbApi {
     private const val MAX_LOGOS = 3
     private const val MIN_SEGMENTS_PER_EPISODE = 2
     private const val MAX_SEGMENTS_PER_EPISODE = 4
-    // 追更时站点集数可略超 TMDB 已收录集数：超出部分按最后一季续号补位（标题/剧照走兜底），
-    // 超出太多则更像错位/分段，仍拒绝映射。
+
+
     private const val MAX_ONGOING_EXCESS_EPISODES = 6
     private const val LANGUAGE_EN = "en-US"
     private const val LANGUAGE_ZH_SIMPLIFIED = "zh-CN"
@@ -85,48 +85,48 @@ object TmdbApi {
 
     private val TRADITIONAL_REGIONS = setOf("TW", "HK", "MO")
 
-    private val MATCH_PUNCTUATION = Regex("""[\s！？!?，,。、；;：:·～~…—－“”‘’"'（）()\[\]【】《》〈〉]+""") // i18n: keep(片名匹配词表)
+    private val MATCH_PUNCTUATION = Regex("""[\s！？!?，,。、；;：:·～~…—－“”‘’"'（）()\[\]【】《》〈〉]+""") // i18n: keep
 
-    private val TITLE_INVISIBLE = Regex("[\u200B-\u200F\u2060\uFEFF\u00AD]") // i18n: keep(片名清洗词表)
+    private val TITLE_INVISIBLE = Regex("[\u200B-\u200F\u2060\uFEFF\u00AD]") // i18n: keep
 
     private val TITLE_TRAILING_LABEL = Regex(
-        """\s*(?:更新至\d+集|连载至\d+集|杜比视界|杜比全景声|全景声|中英双字|国语版|粤语版|台版|港版|日版|美版|英版|韩版|泰版|未删减|无删减|删减版|修复版|加长版|导演剪辑版|完结|国语|粤语|英语|中字|双语|原声|高清|超清|蓝光|真彩|臻彩|帧享|巨幕|高帧|高码|无水印|HDR|2160P|1080I|1080P|720P|4K|8K|HD|H\.265|H265|HEVC|X265|X264|60帧|120帧|60FPS|120FPS|杜比)$""", // i18n: keep(片名清洗词表)
+        """\s*(?:更新至\d+集|连载至\d+集|杜比视界|杜比全景声|全景声|中英双字|国语版|粤语版|台版|港版|日版|美版|英版|韩版|泰版|未删减|无删减|删减版|修复版|加长版|导演剪辑版|完结|国语|粤语|英语|中字|双语|原声|高清|超清|蓝光|真彩|臻彩|帧享|巨幕|高帧|高码|无水印|HDR|2160P|1080I|1080P|720P|4K|8K|HD|H\.265|H265|HEVC|X265|X264|60帧|120帧|60FPS|120FPS|杜比)$""", // i18n: keep
         RegexOption.IGNORE_CASE,
     )
 
     private val TITLE_BRACKETS = Regex("""[\[【][^\]】]*[\]】]""")
 
     private val TITLE_LABEL_PARENS = Regex(
-        """[（(]\s*(?:\d{4}|国语版|粤语版|台版|港版|日版|美版|韩版|未删减|无删减|删减版|修复版|导演剪辑版|加长版|杜比视界|杜比|全景声|真彩|臻彩|帧享|巨幕|高帧|高码|无水印|国语|粤语|英语|中字|双语|高清|蓝光|全集|完结|抢先版|HDR|4K|8K|HD|BD|TS|TC|DVD|WEB-?DL|BluRay|REMUX|H\.?265|X265|X264|HEVC)\s*[)）]""", // i18n: keep(片名清洗词表)
+        """[（(]\s*(?:\d{4}|国语版|粤语版|台版|港版|日版|美版|韩版|未删减|无删减|删减版|修复版|导演剪辑版|加长版|杜比视界|杜比|全景声|真彩|臻彩|帧享|巨幕|高帧|高码|无水印|国语|粤语|英语|中字|双语|高清|蓝光|全集|完结|抢先版|HDR|4K|8K|HD|BD|TS|TC|DVD|WEB-?DL|BluRay|REMUX|H\.?265|X265|X264|HEVC)\s*[)）]""", // i18n: keep
         RegexOption.IGNORE_CASE,
     )
 
-    private val TITLE_TRAILING_PAREN_GROUP = Regex("""\s*[（(]([^（()）]{1,16})[）)]$""") // i18n: keep(片名清洗词表)
+    private val TITLE_TRAILING_PAREN_GROUP = Regex("""\s*[（(]([^（()）]{1,16})[）)]$""") // i18n: keep
 
     private val TITLE_TRAILING_WORD = Regex("""\s+(\S{1,8})$""")
 
     private val TITLE_QUALITY_WORD = Regex(
-        """臻彩|真彩|帧享|巨幕|高码|高帧|画质|杜比|HDR|4K|8K|蓝光|超清|高清|无水印|全景声|原画|修复|60帧|120帧""", // i18n: keep(片名清洗词表)
+        """臻彩|真彩|帧享|巨幕|高码|高帧|画质|杜比|HDR|4K|8K|蓝光|超清|高清|无水印|全景声|原画|修复|60帧|120帧""", // i18n: keep
         RegexOption.IGNORE_CASE,
     )
 
-    private val TITLE_SEASON = Regex("""第[一二三四五六七八九十百零两0-9]+[季部]""") // i18n: keep(片名清洗词表)
+    private val TITLE_SEASON = Regex("""第[一二三四五六七八九十百零两0-9]+[季部]""") // i18n: keep
 
     private val TITLE_RECAP_SECTION = Regex(
         """(?:\s|：|:)\s*(?:深度解读|精彩解说|剧情揭秘|剧情解析|影视解说|深度解析|全集解说|速看|盘点|杂谈|解说|解读|揭秘).*$""",
-    ) // i18n: keep(片名清洗词表)
+    ) // i18n: keep
 
     private val TITLE_RECAP_TAIL = Regex(
         """(?:之)?(?:精彩|深度|剧情|全集)?(?:解说|解读|杂谈|揭秘|盘点|速看)$""",
-    ) // i18n: keep(片名清洗词表)
+    ) // i18n: keep
 
-    private val SEASON_HINT_ARABIC = Regex("""第\s*([0-9]+)\s*季""") // i18n: keep(季号解析词表)
+    private val SEASON_HINT_ARABIC = Regex("""第\s*([0-9]+)\s*季""") // i18n: keep
 
     private val SEASON_HINT_EN = Regex("""season\s*([0-9]+)""", RegexOption.IGNORE_CASE)
 
     private val SEASON_HINT_SHORT = Regex("""\bS([0-9]{1,2})\b""", RegexOption.IGNORE_CASE)
 
-    private val SEASON_HINT_CN = Regex("""第\s*([一二三四五六七八九十]+)\s*季""") // i18n: keep(季号解析词表)
+    private val SEASON_HINT_CN = Regex("""第\s*([一二三四五六七八九十]+)\s*季""") // i18n: keep
 
     private val CN_DIGIT_VALUES = mapOf(
         '一' to 1,
@@ -190,15 +190,13 @@ object TmdbApi {
     fun normalizeForMatch(raw: String?): String {
         val cleaned = cleanTitle(toHalfWidth(raw?.trim().orEmpty()))
         if (cleaned.isEmpty()) return ""
-        // 站点“仙逆剧场弑仙之战” vs TMDB“仙逆剧场版：弑仙之战”：折叠“剧场版→剧场”对齐两侧
+
         val folded = foldRomanNumerals(cleaned.replace("剧场版", "剧场"))
         return MATCH_PUNCTUATION.replace(folded.lowercase(Locale.ROOT), "")
     }
 
-    /**
-     * 站点用阿拉伯数字（斗罗大陆2），TMDB 站内标题用罗马数字（斗罗大陆Ⅱ），
-     * 完全相等判据要求两侧折成同一形态，否则必然 pick -> none。
-     */
+    
+
     internal fun foldRomanNumerals(text: String): String {
         if (text.isEmpty()) return text
         val builder = StringBuilder(text.length)
@@ -270,7 +268,7 @@ object TmdbApi {
                 (normalizeForMatch(hit.title) == target || normalizeForMatch(hit.originalTitle) == target)
         }
         if (matched.isEmpty()) return null
-        // 完全相等候选内决胜：年份距离 → 站点无年份取最早原版 → 中文原声优先 → id 稳定
+
         return matched.minWithOrNull(
             compareBy(
                 { if (year > 0) kotlin.math.abs(it.year - year) else 0 },
@@ -302,6 +300,9 @@ object TmdbApi {
                     .toIntOrNull() ?: 0,
                 posterPath = item.stringOrNull("poster_path").orEmpty(),
                 originalLanguage = item.stringOrNull("original_language"),
+                animation = item.arrayOrNull("genre_ids")?.any {
+                    it.isJsonPrimitive && it.asString == "16"
+                } ?: false,
             )
         }
     }
@@ -376,8 +377,8 @@ object TmdbApi {
         if (seasonHint != null) {
             val hinted = ordered.firstOrNull { it.seasonNumber == seasonHint }
             if (hinted != null) {
-                // 带季号提示时以该季为准：站点集数少于该季按序取前 N 集（防错位到集数恰好相等的其他季），
-                // 略超该季（追更领先 TMDB）按该季续号补位；含特别篇时超出部分可能混入特别篇，不放宽。
+
+
                 val hasSpecials = seasons.any { it.seasonNumber == 0 && it.episodeCount > 0 }
                 if (episodeCount <= hinted.episodeCount) return singleSeasonRefs(hinted, episodeCount)
                 if (!hasSpecials && episodeCount - hinted.episodeCount <= MAX_ONGOING_EXCESS_EPISODES) {
@@ -387,7 +388,7 @@ object TmdbApi {
         }
         val exact = ordered.filter { it.episodeCount == episodeCount }
         if (exact.size == 1) return singleSeasonRefs(exact[0], episodeCount)
-        // 单季且站点集数少于该季（更新中/缺集）：按序取前 N 集；带季号提示时不放宽（防错位）
+
         if (seasonHint == null && ordered.size == 1 && episodeCount < ordered[0].episodeCount) {
             return singleSeasonRefs(ordered[0], episodeCount)
         }
@@ -398,7 +399,7 @@ object TmdbApi {
             }
             return refs
         }
-        // 站点集数 ≤ 正片+特别篇(season 0)总和：把特别篇按 TMDB 顺序（在前）并入，缺集时按序取前 N 集
+
         if (seasonHint == null) {
             val specials = seasons.filter { it.seasonNumber == 0 && it.episodeCount > 0 }
             val specialsTotal = specials.sumOf { it.episodeCount }
@@ -423,8 +424,8 @@ object TmdbApi {
             }
             return refs
         }
-        // 追更领先 TMDB：站点集数略超各季总和时，已收录部分照常映射，超出部分按最后一季续号补位，
-        // 不再整剧放弃分集标题/缩略图。超出太多仍拒绝（防错位）。
+
+
         if (seasonHint == null) {
             val total = ordered.sumOf { it.episodeCount }
             if (episodeCount > total && episodeCount - total <= MAX_ONGOING_EXCESS_EPISODES) {

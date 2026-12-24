@@ -161,7 +161,7 @@ object StreamProxy {
         try {
             return client.newCall(request).execute()
         } catch (e: IOException) {
-            System.err.println("网络请求异常：" + e.message) // i18n: keep(异常消息,只进日志)
+            System.err.println("网络请求异常：" + e.message) // i18n: keep
             throw e
         }
     }
@@ -364,7 +364,7 @@ object StreamProxy {
             if (response.isSuccessful) {
                 return response.body.string()
             } else {
-                throw IOException("请求失败，HTTP 状态码: " + response.code) // i18n: keep(异常消息,只进日志)
+                throw IOException("请求失败，HTTP 状态码: " + response.code) // i18n: keep
             }
         }
     }

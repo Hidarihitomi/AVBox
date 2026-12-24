@@ -44,6 +44,8 @@ import com.github.avbox.osc.util.SSL.SSLSocketFactoryCompat
 import com.github.avbox.osc.util.VodImages
 import com.github.avbox.shared.core.PlatformEnv
 import com.whl.quickjs.android.QuickJSLoader
+import com.itos.coui.material3.CouiMaterial3Style
+import com.itos.coui.theme.Coui
 
 import me.jessyan.autosize.AutoSizeConfig
 import me.jessyan.autosize.unit.Subunits
@@ -71,6 +73,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Coui.initialize(defaultStyle = CouiMaterial3Style())
         bootLastMs = SystemClock.elapsedRealtime()
         installStrictMode()
         bootMark("installStrictMode")

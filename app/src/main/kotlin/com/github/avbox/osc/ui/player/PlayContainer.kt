@@ -586,9 +586,9 @@ class PlayContainer(activity: Activity) : FrameLayout(activity), CustomAdapt, Pl
         val cfg = scheduler.playerCfg() ?: return false
         view.setScreenScaleType(cfg.optInt("sc", 0))
         if (cfg.optInt("pl", 2) >= 10) return false
-        // 基准必须用「配置里期望的渲染类型」，不能用渲染视图工厂：音乐页的
-        // switchRenderToTexture 会把工厂改成 Texture，退出音乐页时工厂与配置不一致，
-        // 会据此误判成渲染类型变更而白白重建内核。
+
+
+
         val renderChanged = !scheduler.isConfirmedAudioOnly()
             && view.isSurfaceRenderMismatch(cfg.optInt("pr", 1))
         val decodeChanged = !DecodeDecision.isExoDecodeApplied(cfg)

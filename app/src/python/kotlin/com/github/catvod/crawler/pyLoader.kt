@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong
 class pyLoader : IPyLoader {
     private var pythonLoader: PythonLoader? = null
     private val spiders: ConcurrentHashMap<String, Spider> = ConcurrentHashMap()
-    private var lastConfig: String? = null // 记录上次的配置
+    private var lastConfig: String? = null
     private val clearGeneration: AtomicLong = AtomicLong(0)
     private val creationLock: Any = Any()
 

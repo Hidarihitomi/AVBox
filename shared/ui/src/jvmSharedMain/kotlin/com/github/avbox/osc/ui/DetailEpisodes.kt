@@ -77,6 +77,7 @@ import com.github.avbox.osc.ui.components.motionSpatialSpec
 import com.github.avbox.osc.ui.components.mouseDragScroll
 import com.github.avbox.osc.ui.components.VodPoster
 import com.github.avbox.osc.ui.theme.filterChipColors
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.osc.util.TmdbImages
 import com.github.avbox.shared.ui.resources.*
 import kotlinx.coroutines.flow.first
@@ -178,7 +179,7 @@ internal fun EpisodeRow(
                             name = ep.name?.takeIf { it.isNotBlank() } ?: (index + 1).toString(),
                             episodeNumber = episodeNumbers.getOrNull(index)?.takeIf { it > 0 } ?: (index + 1),
                             episode = episodeMeta?.getOrNull(index),
-                            // 单集缺剧照/剧照加载失败时用整剧海报兜底，不留空白块。
+
                             coverUrl = info.pic,
                             selected = index == playIndex,
                             onClick = { host.onEpisodeClick(index) },
@@ -262,7 +263,7 @@ private fun EpisodeCard(
                 .background(detailCardColor())
                 .then(
                     if (selected) {
-                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                        Modifier.border(1.5.dp, controlAccent().color, RoundedCornerShape(12.dp))
                     } else {
                         Modifier
                     },
@@ -301,7 +302,7 @@ private fun EpisodeCard(
             text = title,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) controlAccent().color else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
@@ -330,7 +331,7 @@ private fun EpisodeNameCard(
             .detailGlass(shape)
             .then(
                 if (selected) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                    Modifier.border(1.5.dp, controlAccent().color, shape)
                 } else {
                     Modifier
                 },
@@ -344,7 +345,7 @@ private fun EpisodeNameCard(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (selected) {
-                MaterialTheme.colorScheme.primary
+                controlAccent().color
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -356,7 +357,11 @@ private fun EpisodeNameCard(
 }
 
 @Composable
-private fun PillAction(iconRes: DrawableResource, text: String, onClick: () -> Unit) {
+private fun PillAction(
+    iconRes: DrawableResource,
+    text: String,
+    onClick: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -389,6 +394,7 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
     val playIndex = info.playIndex
     val qualityOptions = state.qualityOptions
     val qualitySelected = state.qualitySelected
+    val accent = controlAccent()
 
     val groupCount = when {
         episodes.size > 400 -> 120
@@ -450,6 +456,7 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
                                 label = { Text(option) },
                                 shape = RoundedCornerShape(20.dp),
                                 colors = MaterialTheme.colorScheme.filterChipColors(
+                                    accent = accent,
                                     containerColor = MaterialTheme.colorScheme.surfaceBright,
                                 ),
                                 border = null,
@@ -491,6 +498,7 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
                                 label = { Text(label) },
                                 shape = RoundedCornerShape(20.dp),
                                 colors = MaterialTheme.colorScheme.filterChipColors(
+                                    accent = accent,
                                     containerColor = MaterialTheme.colorScheme.surfaceBright,
                                 ),
                                 border = null,
@@ -552,7 +560,7 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
                                         .height(40.dp)
                                         .clip(shape)
                                         .background(
-                                            if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                            if (selected) accent.color
                                             else MaterialTheme.colorScheme.surfaceBright,
                                         )
                                         .semantics { this.selected = selected }
@@ -576,7 +584,7 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
                                         softWrap = false,
                                         textAlign = TextAlign.Center,
                                         fontSize = EpisodeLabelFontSize,
-                                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = if (selected) accent.contentColor
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.fillMaxWidth(),

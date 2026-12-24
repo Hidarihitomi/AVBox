@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""包循环门（scc_full）：import 边 ∪ FQN 全限定名引用。
 
-口径见 `_graph.py`。与 `pkg_cycles` 的唯一差别是把它看不见的 FQN 回边也算进来；
-两者结论不一致时以本工具为准（历史上 `server → player` 这类回边就没有 import 行）。
-
-用法：
-  python .tools/scc_full.py            # 校验（exit 0 = PASS）
-  python .tools/scc_full.py --detail   # 打印互导对、环簇成员与最大 SCC
-  python .tools/scc_full.py --update   # 下调基线（首冻加 --accept-new）
-"""
 
 import argparse
 import sys

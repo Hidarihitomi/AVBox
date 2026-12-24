@@ -6,6 +6,7 @@ object SettingsKeys {
 
     internal val ALL: List<String> = listOf(
         KVKeys.CATEGORY_FILTER_SELECTIONS,
+        KVKeys.HOME_SOURCE_ORDER,
         KVKeys.PLAY_TYPE,
         KVKeys.PLAY_RENDER,
         KVKeys.PLAY_SCALE,

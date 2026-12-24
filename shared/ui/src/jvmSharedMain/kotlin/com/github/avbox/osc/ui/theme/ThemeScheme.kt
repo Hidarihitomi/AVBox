@@ -29,11 +29,17 @@ fun ThemeConfig.isDark(systemDark: Boolean): Boolean = when (mode) {
     else -> systemDark
 }
 
-fun resolveThemeScheme(platformScheme: ColorScheme?, config: ThemeConfig, dark: Boolean): ColorScheme = when {
-    config.source == ThemeSource.CUSTOM -> customScheme(config.seedArgb, dark, config.style)
-    platformScheme != null -> platformScheme
-    dark -> darkColorScheme()
-    else -> lightColorScheme()
+internal fun resolveThemeScheme(platformScheme: ColorScheme?, config: ThemeConfig, dark: Boolean): ColorScheme {
+    val base = platformScheme ?: if (dark) darkColorScheme() else lightColorScheme()
+    return if (dark && config.pureBlack) base.toPureBlack() else base
+}
+
+data class ThemeAccent(val color: Color, val contentColor: Color)
+
+internal fun resolveThemeAccent(config: ThemeConfig, dark: Boolean): ThemeAccent? {
+    if (config.source != ThemeSource.CUSTOM) return null
+    val scheme = customScheme(config.seedArgb, dark, config.style)
+    return ThemeAccent(scheme.primary, scheme.onPrimary)
 }
 
 private val schemeCache = ConcurrentHashMap<Triple<Int, Boolean, PaletteStyle>, ColorScheme>()
@@ -54,11 +60,8 @@ suspend fun previewThemeScheme(seedArgb: Int, style: PaletteStyle): ColorScheme 
     }
 }
 
-/**
- * 直接基于 material-color-utilities 6.x 生成 Material3 配色。
- * 不再经过 material-kolor 5.0.1 的 dynamicColorScheme（其编译目标为 utilities 5.x，
- * 与 Miuix 引入的 6.1.0 不兼容）。
- */
+
+
 private fun buildColorScheme(seedArgb: Int, isDark: Boolean, style: PaletteStyle): ColorScheme {
     val seed = Hct.fromInt(seedArgb)
     val dynamicScheme: DynamicScheme = when (style) {

@@ -44,11 +44,12 @@ fun SearchField(
     modifier: Modifier = Modifier,
     hint: String = stringResource(Res.string.search_field_hint),
     trailing: (@Composable () -> Unit)? = null,
+    surface: Modifier? = null,
 ) {
     val focusManager = LocalFocusManager.current
     var fieldFocused by remember { mutableStateOf(false) }
     ClearFocusOnImeDismiss(focusManager, fieldFocused)
-    val glass = if (LocalTopBarGlassBackdrop.current != null) {
+    val glass = surface ?: if (LocalTopBarGlassBackdrop.current != null) {
         Modifier.glassTopBarSurface(continuousCapsule(), MaterialTheme.colorScheme.cardContainer, pressEffect = false)
     } else {
         Modifier.glassSurface(continuousCapsule(), MaterialTheme.colorScheme.cardContainer, pressEffect = false)

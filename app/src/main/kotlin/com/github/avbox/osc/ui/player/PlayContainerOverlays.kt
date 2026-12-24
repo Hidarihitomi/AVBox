@@ -1,7 +1,7 @@
 package com.github.avbox.osc.ui.player
 
 import android.os.Looper
-import android.widget.Toast
+import com.github.avbox.osc.platform.toast.AndroidToast
 import com.github.avbox.osc.ui.platform.PlatformToast
 import com.github.avbox.osc.R
 import com.github.avbox.osc.player.danmu.DanmuLoadController
@@ -24,11 +24,13 @@ internal class PlayContainerOverlays(private val host: PlayContainer) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private var preloadReadyToast: Toast? = null
+    private var cancelPreloadNotice: (() -> Unit)? = null
 
     private val refreshPreloadToastRunnable: Runnable = Runnable {
-        val toast = preloadReadyToast ?: return@Runnable
-        toast.show()
+        val activity = host.attachedActivity ?: return@Runnable
+        if (cancelPreloadNotice != null && host.isAttached()) {
+            cancelPreloadNotice = AndroidToast.showCancellable(activity.getString(R.string.player_next_episode_ready))
+        }
     }
 
     fun onTipStateChanged(tip: PlayerTipState) {
@@ -68,6 +70,7 @@ internal class PlayContainerOverlays(private val host: PlayContainer) {
     }
 
     fun resetDanmuState() {
+        host.scheduler.onDanmuChecked(null)
         host.danmuLoadController?.reset()
     }
 
@@ -77,6 +80,7 @@ internal class PlayContainerOverlays(private val host: PlayContainer) {
 
     fun openDanmuSearchSheet() {
         if (!host.isAttached()) return
+        val playbackKey = host.scheduler.progressKey()
         val vod = host.scheduler.vod()
         val series = if (vod == null) null else host.scheduler.currentSeries(vod.playFlag, vod.playIndex)
         val uiState = host.playerController.getUiState()
@@ -84,7 +88,7 @@ internal class PlayContainerOverlays(private val host: PlayContainer) {
             series?.name ?: "",
             host.scheduler.vod()?.name ?: "",
         ) { danmu ->
-            if (host.isAttached()) {
+            if (host.isAttached() && playbackKey == host.scheduler.progressKey()) {
                 checkDanmu(danmu)
             }
         })
@@ -108,10 +112,8 @@ internal class PlayContainerOverlays(private val host: PlayContainer) {
         val activity = host.attachedActivity
         val handler = host.handler
         if (activity == null || !host.isAttached() || handler == null) return
-        preloadReadyToast?.cancel()
-        val toast = Toast.makeText(activity, activity.getString(R.string.player_next_episode_ready), Toast.LENGTH_SHORT)
-        preloadReadyToast = toast
-        toast.show()
+        cancelPreloadNotice?.invoke()
+        cancelPreloadNotice = AndroidToast.showCancellable(activity.getString(R.string.player_next_episode_ready))
         handler.removeCallbacks(refreshPreloadToastRunnable)
         handler.postDelayed(refreshPreloadToastRunnable, PRELOAD_TOAST_REFRESH_DELAY_MS)
     }
@@ -128,11 +130,8 @@ internal class PlayContainerOverlays(private val host: PlayContainer) {
 
     fun cancelPreloadToast() {
         host.handler?.removeCallbacks(refreshPreloadToastRunnable)
-        val toast = preloadReadyToast
-        if (toast != null) {
-            toast.cancel()
-            preloadReadyToast = null
-        }
+        cancelPreloadNotice?.invoke()
+        cancelPreloadNotice = null
     }
 
     fun errorWithRetry(err: String, finish: Boolean, playbackError: Boolean = false) {

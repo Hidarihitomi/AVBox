@@ -30,7 +30,7 @@ class DesktopModuleSourceTest {
         val root = File(System.getProperty("java.io.tmpdir"), "avbox-mod-" + System.nanoTime())
         DesktopPlatformEnv.install(root)
         try {
-            assertNull("utils.js 是 //bb 字节码，桌面不应提供", DesktopModuleSource().load("utils.js"))
+            assertNull("utils.js 是
         } finally {
             root.deleteRecursively()
         }

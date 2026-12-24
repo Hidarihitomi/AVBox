@@ -42,7 +42,7 @@ fun main() {
     Locale.setDefault(LocaleSupport.normalizeForResources(Locale.getDefault()))
     DesktopPlatformEnv.install()
     KV.install(PlatformEnv.current().store)
-    // 直播入口已移除：清掉历史遗留标记，避免代理与播放端口按直播分支处理
+
     KV.put(KVKeys.PLAYER_IS_LIVE, false)
     DesktopLog.load()
     DesktopLanguageManager.applyProcessLocale()

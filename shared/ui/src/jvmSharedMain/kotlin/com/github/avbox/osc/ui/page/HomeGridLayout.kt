@@ -39,6 +39,7 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.github.avbox.osc.ui.theme.controlAccent
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -403,7 +404,7 @@ private fun HomeSortTabRow(
                 .mouseDragScroll(tabScrollState),
             scrollState = tabScrollState,
             containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.primary,
+            contentColor = controlAccent().color,
             edgePadding = 16.dp,
             divider = {},
             indicator = {
@@ -414,7 +415,7 @@ private fun HomeSortTabRow(
                         .padding(horizontal = HomeTabIndicatorInset)
                         .height(HomeTabIndicatorHeight)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(controlAccent().color),
                 )
             },
         ) {
@@ -430,7 +431,7 @@ private fun HomeSortTabRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    selectedContentColor = controlAccent().color,
                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -610,7 +611,7 @@ private fun HomeFilterChip(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = if (selected) {
-            MaterialTheme.colorScheme.onPrimary
+            controlAccent().contentColor
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
@@ -621,7 +622,7 @@ private fun HomeFilterChip(
             .clip(continuousCapsule())
             .background(
                 if (selected) {
-                    MaterialTheme.colorScheme.primary
+                    controlAccent().color
                 } else {
                     MaterialTheme.colorScheme.surfaceBright
                 }

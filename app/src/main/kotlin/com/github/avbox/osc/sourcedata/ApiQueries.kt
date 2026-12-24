@@ -6,11 +6,8 @@ import com.github.avbox.osc.bean.SourceBean
 import com.github.catvod.crawler.Spider
 import org.json.JSONObject
 
-/**
- * 播放内核读取配置数据的只读门面：player 包不再直接 import api 层。
- *
- * 依赖方向为 player → sourcedata → api，`sourcedata → api` 是项目认可的合法方向。
- */
+
+
 object ApiQueries {
 
     fun source(key: String?): SourceBean? = ApiConfig.get().getSource(key)

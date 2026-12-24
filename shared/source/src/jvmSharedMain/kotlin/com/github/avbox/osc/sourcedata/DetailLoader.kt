@@ -180,7 +180,7 @@ class DetailLoader(
         val video = Movie.Video()
         video.id = url
         video.name = url
-        // i18n: keep —— 以下是合成 Movie 的结构化数据(type/flag/`线路名$地址` 格式),会被持久化与比较,不能翻
+        // i18n: keep
         video.type = "推送"
         video.sourceKey = sourceKey
         val urlBean = Movie.Video.UrlBean()

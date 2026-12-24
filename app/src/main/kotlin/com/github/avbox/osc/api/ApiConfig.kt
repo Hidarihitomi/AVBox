@@ -763,7 +763,7 @@ class ApiConfig private constructor() {
 
     private fun addSuperParse(parseBeanList: MutableList<ParseBean>) {
         val superPb = ParseBean()
-        // i18n: keep —— 解析名参与 DEFAULT_PARSE 持久化与比较(见 setDefaultParse),不能翻
+        // i18n: keep
         superPb.name = "超级解析"
         superPb.url = "SuperParse"
         superPb.ext = ""

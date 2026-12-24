@@ -19,7 +19,7 @@ object SortAdjuster {
                     data.add(sortData)
                 }
                 if (withMy)
-                    data.add(0, MovieSort.SortData("my0", "主页")) // i18n: keep(默认配置数据)
+                    data.add(0, MovieSort.SortData("my0", "主页")) // i18n: keep
                 Collections.sort(data)
                 return data
             }
@@ -35,7 +35,7 @@ object SortAdjuster {
             }
         }
         if (withMy)
-            data.add(0, MovieSort.SortData("my0", "主页")) // i18n: keep(默认配置数据)
+            data.add(0, MovieSort.SortData("my0", "主页")) // i18n: keep
         Collections.sort(data)
         return data
     }

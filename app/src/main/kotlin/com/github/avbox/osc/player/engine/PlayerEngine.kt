@@ -662,7 +662,7 @@ class PlayerEngine(
         }
         val surface = holder.surface
         if (surface == null || !surface.isValid) {
-            // 翻页/宿主窗口切换时 surface 可能已销毁：此时必须清空输出，否则解码器会绑定已释放的 surface。
+
             setVideoSurface(null)
             return
         }

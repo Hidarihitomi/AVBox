@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.github.avbox.osc.ui.theme.LocalGlobalColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -126,7 +127,7 @@ private fun NavContainer(
 @Composable
 fun FloatingNavBar(
     modifier: Modifier = Modifier,
-    backdrop: Backdrop,
+    backdrop: Backdrop?,
     axis: NavAxis,
     selectedTabIndex: () -> Int,
     onTabSelected: (Int) -> Unit,
@@ -137,7 +138,9 @@ fun FloatingNavBar(
     interactive: () -> Boolean = { true },
     actionItem: GlassTabItem? = null,
     onActionClick: () -> Unit = {},
+    containerSurface: Modifier? = null,
 ) {
+    require(backdrop != null || containerSurface != null)
     val tabsCount = tabs.size
     val actionSlot = actionItem?.let { NavMetrics.actionSlotFor(tabsCount) }
     val slotCount = tabsCount + if (actionItem != null) 1 else 0
@@ -145,7 +148,7 @@ fun FloatingNavBar(
     val isBlurEnabled = config.navbarEnabled
     val isHorizontal = axis == NavAxis.Horizontal
 
-    val accentColor = MaterialTheme.colorScheme.primary
+    val accentColor = (LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme).primary
     val solidColor = solidContainerColor ?: MaterialTheme.colorScheme.surfaceContainer
     val containerColor = (if (isBlurEnabled) MaterialTheme.colorScheme.surfaceContainer else solidColor).copy(
         alpha = if (isBlurEnabled) 0.4f * config.containerAlphaScale else 1f
@@ -286,17 +289,8 @@ fun FloatingNavBar(
                 null
             }
 
-        NavContainer(
-            axis = axis,
-            modifier = Modifier
-                .graphicsLayer { setMainAxisTranslation(axis, panelOffset) }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                )
-                .drawBackdrop(
-                    backdrop = backdrop,
+        val surface = containerSurface ?: Modifier.drawBackdrop(
+                    backdrop = requireNotNull(backdrop),
                     shape = { continuousCapsule() },
                     effects = {
                         if (isBlurEnabled) {
@@ -332,6 +326,16 @@ fun FloatingNavBar(
                     },
                     onDrawSurface = { drawRect(containerColor) }
                 )
+        NavContainer(
+            axis = axis,
+            modifier = Modifier
+                .graphicsLayer { setMainAxisTranslation(axis, panelOffset) }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+                .then(surface)
                 .then(interactiveHighlight?.modifier ?: Modifier)
                 .crossAxisSize(axis, 64.dp)
                 .mainAxisStretch(axis)
@@ -360,7 +364,7 @@ fun FloatingNavBar(
             },
         )
 
-        CompositionLocalProvider(
+        if (backdrop != null) CompositionLocalProvider(
             LocalNavTabScale provides {
                 if (isBlurEnabled) {
                     lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
@@ -431,7 +435,6 @@ fun FloatingNavBar(
         }
 
         if (slotStridePx > 0f) {
-        val indicatorBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
         val indicatorTint = if (isLightTheme) {
             Color.Black.copy(alpha = 0.1f)
         } else {
@@ -454,9 +457,9 @@ fun FloatingNavBar(
                 .then(interactiveHighlight?.gestureModifier ?: Modifier)
                 .then(dampedDragAnimation.modifier)
                 .then(
-                    if (isBlurEnabled) {
+                    if (isBlurEnabled && backdrop != null) {
                         Modifier.drawBackdrop(
-                            backdrop = indicatorBackdrop,
+                            backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                             shape = { continuousCapsule() },
                             effects = {
                                 if (isBlurEnabled) {
@@ -504,7 +507,12 @@ fun FloatingNavBar(
                             }
                         )
                     } else {
-                        Modifier.background(color = indicatorTint, shape = continuousCapsule())
+                        Modifier.graphicsLayer {
+                            if (isBlurEnabled) {
+                                scaleX = dampedDragAnimation.scaleX
+                                scaleY = dampedDragAnimation.scaleY
+                            }
+                        }.background(color = indicatorTint, shape = continuousCapsule())
                     },
                 )
                 .crossAxisSize(axis, 56.dp)
@@ -597,10 +605,9 @@ private fun NavTabItem(
     role: Role = Role.Tab,
 ) {
     val scale = LocalNavTabScale.current
-    val iconColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-    else MaterialTheme.colorScheme.onSurfaceVariant
-    val textColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-    else MaterialTheme.colorScheme.onSurfaceVariant
+    val scheme = LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme
+    val iconColor = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+    val textColor = iconColor
     Column(
         modifier = modifier
             .clip(continuousCapsule())

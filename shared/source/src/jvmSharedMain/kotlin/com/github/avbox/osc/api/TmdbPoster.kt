@@ -30,8 +30,8 @@ object TmdbPoster {
     private const val IMAGES_CACHE_PREFIX = "cache_tmdb_images_"
     private const val LOGOS_CACHE_PREFIX = "cache_tmdb_logos_"
     private const val DETAIL_CACHE_PREFIX = "cache_tmdb_detail2_"
-    // 与上游 1.4.3 一致升版：TmdbEpisode 新增 overview 后缓存格式变化，
-    // 同时作废旧版写入的不完整分集/季缓存（追更时 TMDB 未补齐就被永久缓存的那批）。
+
+
     private const val EPISODES_CACHE_PREFIX = "cache_tmdb_episodes3_"
     private const val SEASON_CACHE_PREFIX = "cache_tmdb_season2_"
     private const val STILLS_CACHE_PREFIX = "cache_tmdb_stills_"
@@ -41,11 +41,11 @@ object TmdbPoster {
     private const val MAX_ALIAS_CANDIDATES = 2
     private const val NEGATIVE_MARK = "-"
     private const val NEGATIVE_TTL_MS = 7L * 24 * 60 * 60 * 1000
-    // 不完整正缓存（分集缺标题/剧照、空结果）只缓存 12 小时，过期后重新拉取，
-    // 避免追更时 TMDB 尚未补齐的数据被永久钉死；完整分集仍长期缓存。
+
+
     private const val EXPIRY_PREFIX = "exp:"
     private const val INCOMPLETE_TTL_MS = 12L * 60 * 60 * 1000
-    // detail 含各季集数，追更时会变，统一 24 小时过期后刷新（刷新失败回退旧值）。
+
     private const val DETAIL_TTL_MS = 24L * 60 * 60 * 1000
     private const val BACKOFF_MS = 60_000L
     private const val MAX_MEMORY_ENTRIES = 512
@@ -157,6 +157,36 @@ object TmdbPoster {
         return if (known) "" else null
     }
 
+    private val animationLabel = Regex("动漫|動畫|动画|動漫|番剧|番劇|国漫|國漫|日漫|美漫|新番|卡通|anime|animation", RegexOption.IGNORE_CASE)
+
+    internal fun animationHit(hits: List<TmdbSearchHit>, title: String?, year: Int): TmdbSearchHit? =
+        bestHit(hits.filter { it.animation == true }, title, year)
+
+    private fun isAnimation(video: com.github.avbox.osc.bean.Movie.Video, category: String?): Boolean =
+        listOf(video.type, video.tag, category, video.name).any {
+            it != null && animationLabel.containsMatchIn(it)
+        }
+
+    fun cachedHomePoster(video: com.github.avbox.osc.bean.Movie.Video, category: String?): String? {
+        if (!isAnimation(video, category)) return cachedPoster(video.name, video.year, video.en)
+        if (!isActive()) return null
+        for (candidate in nameCandidates(video.name, video.en)) {
+            val hits = cachedHits(candidate) ?: continue
+            animationHit(hits, candidate, video.year)?.let { return it.posterPath }
+        }
+        return null
+    }
+
+    suspend fun homePoster(video: com.github.avbox.osc.bean.Movie.Video, category: String?): String? {
+        if (!isAnimation(video, category)) return resolvePoster(video.name, video.year, video.en)
+        if (!isActive()) return null
+        for (candidate in nameCandidates(video.name, video.en)) {
+            val hits = ensureHits(candidate, requireGenres = true) ?: continue
+            animationHit(hits, candidate, video.year)?.let { return it.posterPath }
+        }
+        return null
+    }
+
     suspend fun resolvePoster(name: String?, year: Int, altName: String? = null): String? {
         for (candidate in nameCandidates(name, altName)) {
             val hits = ensureHits(candidate) ?: continue
@@ -265,7 +295,7 @@ object TmdbPoster {
             val cachedRaw = readCached(key)
             if (cachedRaw != null) {
                 decodeEpisodesValue(cachedRaw)?.let { return it }
-                // 已过期：先尝试刷新，刷新失败再回退旧值，不让缩略图凭空消失。
+
                 if (staleFallback == null) {
                     staleFallback = decodeEpisodesValue(cachedRaw, allowExpired = true)
                 }
@@ -458,10 +488,11 @@ object TmdbPoster {
         return decodeHitsValue(raw, System.currentTimeMillis())
     }
 
-    private suspend fun ensureHits(name: String?): List<TmdbSearchHit>? {
+    private suspend fun ensureHits(name: String?, requireGenres: Boolean = false): List<TmdbSearchHit>? {
         val key = hitsKey(name) ?: return emptyList()
         val cached = cachedHits(name)
-        if (cached != null) return cached
+        // Older positive results have no genre metadata. Only refresh them for animation requests.
+        if (cached != null && (!requireGenres || cached.none { it.animation == null })) return cached
         if (!isActive() || onBackoff()) return null
         val raw = requestShared(key) { fetchHits(name.orEmpty()) } ?: return null
         writeCached(key, raw)
@@ -566,7 +597,7 @@ object TmdbPoster {
     ): List<TmdbEpisode>? {
         val body = unwrapExpiry(raw, now, allowExpired) ?: return null
         return try {
-            // Gson 绕过构造器，旧格式缺字段时非空字段可能为 null，统一归一化。
+
             gson.fromJson<List<TmdbEpisode>>(body, episodeListType).orEmpty().map {
                 TmdbEpisode(it.name.orEmpty(), it.stillPath.orEmpty(), it.overview.orEmpty())
             }

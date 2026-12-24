@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.github.avbox.osc.player.state.ParamsChoice
 import com.github.avbox.osc.player.state.PlayerActions
 import com.github.avbox.osc.player.state.PlayerUiState
@@ -60,8 +63,9 @@ fun PlayerOverlay(
     showCast: Boolean = true,
 ) {
     val screenWidthPx = with(LocalDensity.current) { screenWidthDp().dp.toPx().roundToInt() }
+    val playerBackdrop = rememberLayerBackdrop(onDraw = { drawContent() })
     BoxWithConstraints(
-        Modifier
+        Modifier.layerBackdrop(playerBackdrop)
             .fillMaxSize()
             .videoGestureLayer(
                 handler = gestureHandler,
@@ -131,13 +135,7 @@ fun PlayerOverlay(
         }
         PlayerSpeedBoostHint(state)
 
-        state.selectDialog?.let { dialogState ->
-            PlayerSelectDialog(
-                dialogState = dialogState,
-                onDismiss = state::dismissSelectDialog,
-            )
-        }
-
+        val slideFromEnd = !state.previewMode && !state.inlineMode
         state.paramsSheet?.let { sheet ->
             PlayerParamsSheet(
                 sheet = sheet,
@@ -146,22 +144,27 @@ fun PlayerOverlay(
                 onTabSelected = state::selectParamsTab,
                 osdVisible = state.infoOsdVisible,
                 onToggleOsd = actions::onInfoOsdClicked,
-                slideFromEnd = screenOrientationLandscape(),
+                slideFromEnd = slideFromEnd && screenOrientationLandscape(),
                 onDismiss = state::dismissParamsSheet,
             )
         }
 
-        state.danmuSettingSheet?.let { sheet ->
-            DanmuSettingSheet(sheet) { state.dismissDanmuSettingSheet() }
-        }
-        state.danmuSearchSheet?.let { sheet ->
-            DanmuSearchSheet(sheet) { state.dismissDanmuSearchSheet() }
-        }
-        state.subtitleSheet?.let { sheet ->
-            subtitleSheet(sheet) { state.dismissSubtitleSheet() }
-        }
-        state.subtitleSearchSheet?.let { sheet ->
-            subtitleSearchSheet(sheet) { state.dismissSubtitleSearchSheet() }
+        CompositionLocalProvider(LocalPlayerDialogSlideFromEnd provides slideFromEnd) {
+            state.selectDialog?.let { dialogState ->
+                PlayerSelectDialog(dialogState = dialogState, onDismiss = state::dismissSelectDialog)
+            }
+            state.danmuSettingSheet?.let { sheet ->
+                DanmuSettingSheet(sheet) { state.dismissDanmuSettingSheet() }
+            }
+            state.danmuSearchSheet?.let { sheet ->
+                DanmuSearchSheet(sheet) { state.dismissDanmuSearchSheet() }
+            }
+            state.subtitleSheet?.let { sheet ->
+                subtitleSheet(sheet) { state.dismissSubtitleSheet() }
+            }
+            state.subtitleSearchSheet?.let { sheet ->
+                subtitleSearchSheet(sheet) { state.dismissSubtitleSearchSheet() }
+            }
         }
     }
 

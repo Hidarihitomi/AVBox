@@ -40,7 +40,8 @@ fun VodCard(
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Box(modifier = Modifier.aspectRatio(2f / 3f)) {
-                    VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey, tmdbCacheOnly = true, altName = video.en)
+                    VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey,
+                        tmdbPath = LocalVideoPosterCache.current?.cachedVideoPoster(video), altName = video.en)
                     RatingBadge(video, Modifier.align(Alignment.TopEnd))
                 }
             }
@@ -66,7 +67,8 @@ fun VodCard(
         shape = RoundedCornerShape(16.dp),
     ) {
         Box(modifier = Modifier.aspectRatio(2f / 3f)) {
-            VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey, tmdbCacheOnly = true, altName = video.en)
+            VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey,
+                tmdbPath = LocalVideoPosterCache.current?.cachedVideoPoster(video), altName = video.en)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -126,8 +128,8 @@ private fun RatingBadge(video: Movie.Video, modifier: Modifier = Modifier) {
     )
 }
 
-private val RATING_SCORE_REGEX = Regex("评分[:：]?\\s*(\\d+(?:\\.\\d+)?)") // i18n: keep(源备注评分提取)
-private val RATING_SCORE_SUFFIX_REGEX = Regex("^(\\d+(?:\\.\\d+)?)\\s*分$") // i18n: keep(源备注评分提取)
+private val RATING_SCORE_REGEX = Regex("评分[:：]?\\s*(\\d+(?:\\.\\d+)?)") // i18n: keep
+private val RATING_SCORE_SUFFIX_REGEX = Regex("^(\\d+(?:\\.\\d+)?)\\s*分$") // i18n: keep
 
 fun ratingBadgeText(note: String?): String? {
     val scoreText = note?.trim().orEmpty()

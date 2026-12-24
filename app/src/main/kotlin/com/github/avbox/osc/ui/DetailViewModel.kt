@@ -388,7 +388,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             return _playMode.value
         }
         if (!_fullScreen.value && !_enteringFullscreen.value) return _playMode.value
-        // 所有全屏入口都回到详情页小窗，保留当前播放和正在解析的片源。
+
         entryRotationFallback?.cancel()
         _fullscreenOrigin.value = DetailPlayMode.Inline
         _fullScreen.value = false
@@ -1301,7 +1301,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         private const val SOURCE_SEARCH_GLOBAL_TIMEOUT_MS = 35_000L
         private const val SOURCE_SEARCH_CONCURRENCY = 6
 
-        private const val SOURCE_EMPTY_MSG = "数据列表" // i18n: keep(源错误消息判据值,只比较不展示)
+        private const val SOURCE_EMPTY_MSG = "数据列表" // i18n: keep
 
         internal fun isSourceErrorMsg(msg: String?): Boolean =
             !msg.isNullOrEmpty() && msg != SOURCE_EMPTY_MSG

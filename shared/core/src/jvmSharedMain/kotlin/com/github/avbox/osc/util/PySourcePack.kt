@@ -19,7 +19,7 @@ object PySourcePack {
 
     @JvmStatic
     fun packLocalJs(jsApi: String, siteName: String, key: String): String =
-        build(key, siteName, jsApi, filterable = 0, fallbackName = "JS源") // i18n: keep(R13:源名默认值)
+        build(key, siteName, jsApi, filterable = 0, fallbackName = "JS源") // i18n: keep
 
     @JvmStatic
     fun packLocalFile(apiFilePath: String, siteName: String, key: String): String =
@@ -30,7 +30,7 @@ object PySourcePack {
         name: String,
         api: String,
         filterable: Int = 1,
-        fallbackName: String = "Python源", // i18n: keep(R13:源名默认值)
+        fallbackName: String = "Python源", // i18n: keep
     ): String =
         "{\"sites\":[{\"key\":\"${jsonEscape(key)}\",\"name\":\"${jsonEscape(name.ifBlank { fallbackName })}\"," +
             "\"type\":3,\"api\":\"${jsonEscape(api)}\",\"searchable\":1,\"quickSearch\":1,\"filterable\":$filterable}]}"

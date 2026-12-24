@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -85,7 +86,7 @@ import com.github.avbox.osc.ui.PageRoute
 import com.github.avbox.osc.ui.uniqueLazyKeys
 import com.github.avbox.osc.ui.components.AVBoxBottomSheet
 import com.github.avbox.osc.ui.components.AVBoxOptionMenuAction
-import com.github.avbox.osc.ui.components.AppTopBarScaffold
+import com.github.avbox.osc.ui.components.CouiTopBarScaffold
 import com.github.avbox.osc.ui.components.HeroSpotlight
 import com.github.avbox.osc.ui.components.HomeHeroBackdrop
 import com.github.avbox.osc.ui.components.LoadState
@@ -94,7 +95,18 @@ import com.github.avbox.osc.ui.components.homeHeroBackdropSupported
 import com.github.avbox.osc.ui.components.LoadStateBox
 import com.github.avbox.osc.ui.components.LocalSheetDismiss
 import com.github.avbox.osc.ui.components.SearchField
-import com.github.avbox.osc.ui.components.SearchSettingsSheet
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.github.avbox.osc.ui.components.CouiSwitchRow
+import com.github.avbox.osc.ui.components.SearchPosterLayout
+import com.github.avbox.osc.ui.components.SearchSiteSelection
+import com.github.avbox.osc.ui.components.couiSettingsColors
+import com.github.avbox.osc.ui.platform.screenHeightDp
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.sheet.BottomSheet as CouiBottomSheet
+import com.itos.coui.text.Text as CouiText
+import com.github.avbox.shared.ui.resources.search_exact
+import com.github.avbox.shared.ui.resources.search_settings
 import com.github.avbox.osc.ui.components.SettingsCard
 import com.github.avbox.osc.ui.components.SettingsCardPosition
 import com.github.avbox.osc.ui.components.SettingsGroup
@@ -105,12 +117,14 @@ import com.github.avbox.osc.ui.components.VodCard
 import com.github.avbox.osc.ui.components.VodCardMenu
 import com.github.avbox.osc.ui.components.VodCardStyle
 import com.github.avbox.osc.ui.components.clearFocusOnDrag
-import com.github.avbox.osc.ui.components.glassTopBarSurface
+import com.github.avbox.osc.ui.components.couiNavBarCapsule
 import com.github.avbox.osc.ui.components.heroSpotlightHeight
 import com.github.avbox.osc.ui.components.motionEffectsSpec
 import com.github.avbox.osc.ui.components.rememberVodCardMenuState
 import com.github.avbox.osc.ui.page.jumpToSearch
+import com.github.avbox.osc.ui.theme.DefaultPaletteStyle
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
+import com.github.avbox.osc.ui.theme.controlColorScheme
 import com.github.avbox.osc.ui.theme.customScheme
 import com.github.avbox.osc.ui.theme.isDark
 import com.github.avbox.osc.ui.theme.isSystemDarkTheme
@@ -173,8 +187,8 @@ fun HomePage(
         }
     }
 
-    var showSourceSheet by remember { mutableStateOf(false) }
-    var showSearchSettings by remember { mutableStateOf(false) }
+    val showSourceSheet = remember { mutableStateOf(false) }
+    val showSearchSettings = remember { mutableStateOf(false) }
     var backdropSeed by remember { mutableStateOf<Int?>(null) }
     var backdropPic by remember { mutableStateOf("") }
     val heroBackdropEnabled = homeLayout == HomeLayout.Horizontal &&
@@ -187,7 +201,7 @@ fun HomePage(
         baseScheme
     } else {
         remember(backdropSeedValue, darkTheme) {
-            customScheme(backdropSeedValue, darkTheme, themeConfig.style)
+            customScheme(backdropSeedValue, darkTheme, DefaultPaletteStyle)
         }
     }
     val backdropContainer by animateColorAsState(
@@ -200,31 +214,35 @@ fun HomePage(
         label = "homeBackdrop",
     )
 
-    MaterialTheme(colorScheme = homeScheme) {
-        AppTopBarScaffold(
+    MaterialTheme(colorScheme = if (backdropSeedValue == null) baseScheme else controlColorScheme(homeScheme)) {
+        CouiTopBarScaffold(
             collapseEnabled = false,
             topBarStartInset = navStart,
             topScrimEnabled = homeLayout != HomeLayout.Horizontal,
             containerColor = backdropContainer,
             titleContent = {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                    com.itos.coui.button.Button(
                         modifier = Modifier
+                            .wrapContentWidth()
                             .widthIn(
                                 max = minOf(
                                     HomeSourceCapsuleMaxWidth,
                                     maxWidth - HomeTopBarControlSpacing,
                                 ),
                             )
-                            .glassTopBarSurface(ContinuousCapsule, MaterialTheme.colorScheme.cardContainer)
-                            .heightIn(min = 40.dp)
-                            .clickable {
-                                vm.refreshSubscribes()
-                                showSourceSheet = true
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .couiNavBarCapsule(clipShadow = true)
+                            .heightIn(min = 40.dp),
+                        onClick = {
+                            showSourceSheet.value = true
+                            vm.refreshSubscribes()
+                        },
+                        style = com.itos.coui.button.CouiButtonStyle.Transparent,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                         val capsuleLogo = remember { ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground) }
                         Box(
                             modifier = Modifier
@@ -251,7 +269,7 @@ fun HomePage(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.wrapContentWidth(),
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Icon(
@@ -262,18 +280,19 @@ fun HomePage(
                         )
                     }
                 }
+            }
             },
             actions = {
                 Row(
                     modifier = Modifier
                         .height(40.dp)
-                        .glassTopBarSurface(ContinuousCapsule, MaterialTheme.colorScheme.surfaceBright),
+                        .couiNavBarCapsule(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clickable { showSearchSettings = true },
+                            .clickable { showSearchSettings.value = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -386,6 +405,7 @@ fun HomePage(
                             rec.state == HomePartitionState.Ready && rec.videos.isNotEmpty() -> {
                                 ProvideTmdbPosterLookup(vm) {
                                     HeroSpotlight(
+                                        resolvePoster = vm::resolveHomePoster,
                                         videos = rec.videos.take(HomeViewModel.HERO_VIDEO_COUNT),
                                         backdropColor = backdropContainer,
                                         onBackdropSeed = { argb -> backdropSeed = argb },
@@ -497,140 +517,63 @@ fun HomePage(
         }
     }
 
-    if (showSourceSheet) {
-        AVBoxBottomSheet(
-            onDismissRequest = { showSourceSheet = false },
-            modifier = Modifier.heightIn(max = (screenHeightDp * 0.9f).dp),
-            title = stringResource(Res.string.home_subscription_source),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            isScrollable = false,
-        ) {
-            val dismissAnimated = LocalSheetDismiss.current
-            val keyboard = LocalSoftwareKeyboardController.current
-            val focusManager = LocalFocusManager.current
-            val subscribes by vm.subscribeItems.collectAsStateWithLifecycle()
-            val activeSubscribeIndex by vm.activeSubscribeIndex.collectAsStateWithLifecycle()
-            var query by remember { mutableStateOf("") }
-            val filtered = remember(sources, query) { SiteSearch.filter(sources, query) }
-            val subscribeOptions = remember(subscribes) { subscribes.map { it.name.ifEmpty { it.url } } }
-            val listState = rememberLazyListState()
-            val selectedIndex = filtered.indexOfFirst { it.key == currentSource?.key }
-            LaunchedEffect(query.isEmpty()) {
-                if (query.isEmpty() && selectedIndex > 0) listState.scrollToItem(selectedIndex)
-            }
-            fun switchSubscribe(item: SubscribeSource) {
-                if (vm.isSubscribeDisabled(item)) {
-                    PlatformToast.show(context.getString(R.string.toast_source_auto_disabled), true)
-                } else {
-                    dismissAnimated()
-                    vm.switchSubscribe(item)
-                }
-            }
-            SearchField(
-                query = query,
-                onQueryChange = { query = it },
-                onSearch = { keyboard?.hide() },
-                hint = stringResource(Res.string.home_site_search_hint),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                trailing = if (subscribeOptions.isEmpty()) {
-                    null
-                } else {
-                    {
-                        AVBoxOptionMenuAction(
-                            options = subscribeOptions,
-                            selectedIndex = activeSubscribeIndex,
-                            onSelect = { index -> subscribes.getOrNull(index)?.let(::switchSubscribe) },
-                            contentDescription = stringResource(Res.string.home_subscription_source),
-                        )
-                    }
-                },
-            )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .clearFocusOnDrag(focusManager)
-                    .pointerInput(focusManager) {
-                        detectTapGestures(onTap = { focusManager.clearFocus() })
-                    },
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            ) {
-                if (filtered.isEmpty()) {
-                    item {
-                        LoadStateBox(
-                            state = LoadState.Empty,
-                            emptyText = stringResource(
-                                if (query.isEmpty()) Res.string.config_empty_subscribe else Res.string.home_site_search_empty,
-                            ),
-                            errorText = "",
-                            retryText = "",
-                            emptyIconRes = Res.drawable.ic_empty_record,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp),
-                        )
-                    }
-                }
-                itemsIndexed(filtered) { index, bean ->
-                    val selected = bean.key == currentSource?.key
-                    SettingsCard(
-                        position = when {
-                            filtered.size == 1 -> SettingsCardPosition.SINGLE
-                            index == 0 -> SettingsCardPosition.FIRST
-                            index == filtered.size - 1 -> SettingsCardPosition.LAST
-                            else -> SettingsCardPosition.MIDDLE
-                        },
-                        modifier = Modifier.padding(bottom = if (index == filtered.lastIndex) 0.dp else 2.dp),
-                        color = MaterialTheme.colorScheme.surfaceBright,
-                    ) {
-                        SettingsOptionRow(
-                            title = bean.name ?: bean.key.orEmpty(),
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    vm.switchSource(bean)
-                                }
-                                dismissAnimated()
-                            },
-                        )
-                    }
-                }
-                item {
-                    SettingsGroup(title = null, modifier = Modifier.padding(top = 20.dp)) {
-                        SettingsCard(
-                            position = SettingsCardPosition.SINGLE,
-                            color = MaterialTheme.colorScheme.surfaceBright,
-                        ) {
-                            SettingsRow(
-                                title = stringResource(Res.string.settings_config_manage),
-                                onClick = {
-                                    dismissAnimated()
-                                    ConfigManageActivity.start(context)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val sourceSheetSubscribes by vm.subscribeItems.collectAsStateWithLifecycle()
+    val sourceSheetActiveIndex by vm.activeSubscribeIndex.collectAsStateWithLifecycle()
+    CouiSourceSheet(
+        visible = showSourceSheet,
+        onSaveOrder = vm::saveSourceOrder,
+        defaultOrder = vm::defaultSourceOrder,
+        currentSource = currentSource,
+        sources = sources,
+        subscribeItems = sourceSheetSubscribes,
+        activeSubscribeIndex = sourceSheetActiveIndex,
+        onDismiss = { showSourceSheet.value = false },
+        onSwitchSubscribe = { item ->
+            showSourceSheet.value = false
+            vm.switchSubscribe(item)
+        },
+        onSwitchSource = { bean ->
+            showSourceSheet.value = false
+            vm.switchSource(bean)
+        },
+        onRecheckSubscribes = { vm.refreshSubscribes() },
+        onOpenConfigManage = {
+            showSourceSheet.value = false
+            ConfigManageActivity.start(context)
+        },
+    )
 
-    if (showSearchSettings) {
+    CouiBottomSheet(
+        visible = showSearchSettings,
+        onDismissRequest = { showSearchSettings.value = false },
+        showDragHandle = true,
+        scrollableContent = false,
+        titleContent = {
+            CouiText(text = stringResource(Res.string.search_settings), kind = CouiTextKind.SheetTitle)
+        },
+    ) {
         val searchSources by vm.searchSources.collectAsStateWithLifecycle()
         val searchSettings by vm.searchSettings.collectAsStateWithLifecycle()
-        SearchSettingsSheet(
-            sources = searchSources.sources,
-            selected = searchSources.pickedKeys,
-            onApplySelection = { vm.applySourceSelection(it) },
-            exactMatch = searchSettings.exactMatch,
-            onExactMatchChange = vm::setExactMatch,
-            homeLayout = homeLayout,
-            onHomeLayoutChange = vm::setHomeLayout,
-            onDismiss = { showSearchSettings = false },
-        )
+        Column(Modifier.fillMaxWidth().heightIn(max = (screenHeightDp() * 0.7f).dp)) {
+            SearchPosterLayout(homeLayout, vm::setHomeLayout)
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(couiSettingsColors().card)) {
+                    CouiSwitchRow(
+                        title = stringResource(Res.string.search_exact),
+                        checked = searchSettings.exactMatch,
+                        onCheckedChange = vm::setExactMatch,
+                    )
+                }
+                SearchSiteSelection(
+                    sources = searchSources.sources,
+                    selected = searchSources.pickedKeys,
+                    onApplySelection = { vm.applySourceSelection(it) },
+                )
+            }
+        }
     }
 
     val menuContext = LocalContext.current
@@ -836,6 +779,7 @@ private fun HomeCapsule(
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     trailingArrow: Boolean = false,
     fontWeight: FontWeight = FontWeight.Medium,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Row(
         modifier = modifier
@@ -849,14 +793,14 @@ private fun HomeCapsule(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = fontWeight,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = tint,
             maxLines = 1,
         )
         if (trailingArrow) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = tint,
                 modifier = Modifier
                     .size(18.dp)
                     .offset(x = HomeCapsuleArrowInset),

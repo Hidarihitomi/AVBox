@@ -59,15 +59,15 @@ class RSAEncrypt {
         @JvmStatic
         fun getPublicKey(pubKey: String?): PublicKey? {
             if (pubKey == null) {
-                handleException(Exception("公钥数据为空")) // i18n: keep(异常消息,只进日志)
+                handleException(Exception("公钥数据为空")) // i18n: keep
                 return null
             }
             try {
                 return KeyFactory.getInstance(KEY_ALGORITHM).generatePublic(X509EncodedKeySpec(DataUtils.base64Decode(pubKey)))
             } catch (unused: NoSuchAlgorithmException) {
-                handleException(Exception("无此算法")) // i18n: keep(异常消息,只进日志)
+                handleException(Exception("无此算法")) // i18n: keep
             } catch (unused2: InvalidKeySpecException) {
-                handleException(Exception("公钥非法")) // i18n: keep(异常消息,只进日志)
+                handleException(Exception("公钥非法")) // i18n: keep
             }
             return null
         }
@@ -75,15 +75,15 @@ class RSAEncrypt {
         @JvmStatic
         fun getPrivateKey(prvKey: String?): PrivateKey? {
             if (prvKey == null) {
-                handleException(Exception("私钥数据为空")) // i18n: keep(异常消息,只进日志)
+                handleException(Exception("私钥数据为空")) // i18n: keep
                 return null
             }
             try {
                 return KeyFactory.getInstance(KEY_ALGORITHM).generatePrivate(PKCS8EncodedKeySpec(DataUtils.base64Decode(prvKey)))
             } catch (unused: NoSuchAlgorithmException) {
-                handleException(Exception("无此算法")) // i18n: keep(异常消息,只进日志)
+                handleException(Exception("无此算法")) // i18n: keep
             } catch (unused2: InvalidKeySpecException) {
-                handleException(Exception("私钥非法")) // i18n: keep(异常消息,只进日志)
+                handleException(Exception("私钥非法")) // i18n: keep
             }
             return null
         }

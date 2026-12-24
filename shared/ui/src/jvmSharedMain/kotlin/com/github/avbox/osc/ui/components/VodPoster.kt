@@ -39,6 +39,8 @@ import com.github.avbox.osc.util.TmdbImages
 
 private const val UnnamedPosterKey = "！"
 
+internal val LocalVideoPosterCache = staticCompositionLocalOf<TmdbPosterCache?> { null }
+
 val LocalTmdbPosterLookup = staticCompositionLocalOf<(String?, Int, String?) -> String?> {
     { _, _, _ -> null }
 }
@@ -48,7 +50,7 @@ fun ProvideTmdbPosterLookup(cache: TmdbPosterCache, content: @Composable () -> U
     val lookup = remember(cache) {
         { name: String?, year: Int, altName: String? -> cache.tmdbCachedPoster(name, year, altName) }
     }
-    CompositionLocalProvider(LocalTmdbPosterLookup provides lookup, content = content)
+    CompositionLocalProvider(LocalTmdbPosterLookup provides lookup, LocalVideoPosterCache provides cache, content = content)
 }
 
 enum class PosterSize { THUMB, LARGE, WIDE, FULL }

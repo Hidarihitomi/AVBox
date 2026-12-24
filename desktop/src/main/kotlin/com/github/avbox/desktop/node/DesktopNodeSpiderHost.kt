@@ -17,7 +17,7 @@ class DesktopNodeRouteShape {
     var versioned: Boolean? = null
 }
 
-/** 宿主侧回调：进程代次、重启自愈、熔断与失败计数，全部由 `DesktopNodeSource` 按 entry 维护。 */
+ 
 class DesktopNodeHostHooks(
     val generation: () -> Int = { 0 },
     val recover: () -> Int = { 0 },
@@ -143,7 +143,7 @@ class DesktopNodeSpiderHost(
         return "http://$LOOPBACK:$active/website"
     }
 
-    /** node 只绑 127.0.0.1：端口与运行时一致或宿主为内网地址时，改回回环地址。 */
+     
     private fun localizeWeb(json: String): String {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return json
         val web = root.optJSONObject("web") ?: return json
@@ -190,7 +190,7 @@ class DesktopNodeSpiderHost(
             host.startsWith("10.") || PRIVATE_172.matches(host)
     }
 
-    /** baseset 的“配置中心”没有 /action 路由，只能从 detail 文案或二维码里取出网页地址。 */
+     
     private fun legacyWeb(detail: String): String? {
         val root = runCatching { JSONObject(detail) }.getOrNull() ?: return null
         val item = root.optJSONArray("list")?.optJSONObject(0) ?: return null
@@ -272,7 +272,7 @@ class DesktopNodeSpiderHost(
         return ProxyPayload(payload.code, payload.mime, payload.body, payload.headers.ifEmpty { null })
     }
 
-    /** 与 fongmi `NodeClient.proxyRequest` 一致：没有 path 且没有 provider/session 时回落 `<route>/proxy`。 */
+     
     private fun proxySuffix(explicit: String, provider: String, session: String): String = when {
         explicit.isNotEmpty() -> explicit.trimStart('/')
         provider.isNotEmpty() && session.isNotEmpty() -> "proxy/" + provider + "/" + session
@@ -282,7 +282,7 @@ class DesktopNodeSpiderHost(
     private fun proxyPath(explicit: String, shape: Boolean, suffix: String): String =
         if (explicit.startsWith("/")) explicit else route(shape, suffix)
 
-    /** 进程重启后必须重放 `/init`：端口可能被复用，所以按代次判断而不是按端口。 */
+     
     private fun ensureInit() {
         val active = port()
         if (active <= 0) return
@@ -350,7 +350,7 @@ class DesktopNodeSpiderHost(
         }
         var last: DesktopNodeReply? = null
         for (candidate in plan) {
-            // 自愈换过进程后端口会变，每个候选都要重新取，不能复用循环外那个
+
             val target = port()
             if (target <= 0) return last
             val first = http.post(target, route(candidate, op), body.toString(), timeoutMs)
@@ -372,10 +372,8 @@ class DesktopNodeSpiderHost(
         return last
     }
 
-    /**
-     * 与 fongmi `NodeClient.request` 一致：超时只报错（不重启，避免慢源被当死人），
-     * 其余传输失败重启进程并重放 init 后重试一次。重试拿到 404 时交回外层继续探测路由形态。
-     */
+    
+
     private fun retryAfterRecovery(
         op: String,
         candidate: Boolean,
@@ -453,7 +451,7 @@ class DesktopNodeSpiderHost(
 
         private val PRIVATE_172 = Regex("^172\\.(1[6-9]|2\\d|3[0-1])\\..*")
 
-        /** 与 fongmi `NodeClient.isProxyControl` 对齐；`provider`/`sessionId` 是桌面端自带参数，只进路径不进 query。 */
+         
         private val PROXY_CONTROL = setOf(
             "sitekey", "provider", "sessionid", "path", "remote-addr",
             "range", "user-agent", "referer", "origin",

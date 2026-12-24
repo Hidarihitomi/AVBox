@@ -8,6 +8,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TmdbPosterTest {
+    @Test
+    fun animationDoesNotReuseLiveActionEvenWithMatchingYear() {
+        val results = TmdbApi.parseSearchHits("""{"results":[
+            {"id":1,"name":"Example","media_type":"tv","first_air_date":"2024-01-01","genre_ids":[18],"poster_path":"/drama.jpg"},
+            {"id":2,"name":"Example","media_type":"tv","first_air_date":"2024-01-01","genre_ids":[16,10759],"poster_path":"/anime.jpg"}
+        ]}""")
+        val cached = TmdbPoster.decodeHitsValue(TmdbPoster.encodeHitsValue(results, 1L), 2L).orEmpty()
+        assertEquals(2, TmdbPoster.animationHit(cached, "Example", 2024)?.id)
+        assertNull(TmdbPoster.animationHit(cached.take(1), "Example", 2024))
+        assertNull(TmdbPoster.animationHit(listOf(cached.last().copy(animation = null)), "Example", 2024))
+    }
+
 
     private fun hit(
         id: Int = 1,

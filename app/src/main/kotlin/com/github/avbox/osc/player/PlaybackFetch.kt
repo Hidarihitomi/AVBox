@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -53,6 +54,7 @@ class PlaybackFetch(private val controller: PlaybackController) {
     fun sourceViewModel(): SourceQueries? = sourceViewModel
 
     fun cancelPlayRequest() {
+        danmuJob?.cancel()
         sourceViewModel?.cancelPlayRequest()
     }
 
@@ -158,6 +160,7 @@ class PlaybackFetch(private val controller: PlaybackController) {
                     if (view != null) view.showParse(false)
                     if (view != null) controller.playUrl(playUrl + url, headers)
                 }
+                danmuJob?.cancel()
                 if (TextUtils.isEmpty(danmaku)) {
                     checkDanmu("", null)
                     searchDanmu("")
@@ -207,12 +210,15 @@ class PlaybackFetch(private val controller: PlaybackController) {
         if (!TextUtils.isEmpty(danmaku) || !DanmakuApi.canSearch(controller.sourceBean())) return
         if (danmuSearchTried >= DANMU_SEARCH_MAX_TRIES) return
         val vod = controller.vod() ?: return
-        val series = controller.currentSeries(vod.playFlag, vod.playIndex)
+        val flag = vod.playFlag
+        val index = vod.playIndex
+        val series = controller.currentSeries(flag, index)
         val key = controller.progressKey()
         danmuJob?.cancel()
         danmuJob = scope.launch {
             val url = DanmakuApi.search(vod.name, if (series == null) "" else series.name)
-            if (!TextUtils.equals(key, controller.progressKey())) return@launch
+            if (!isActive || controller.isSwitchStopPending() || controller.vod() !== vod ||
+                flag != vod.playFlag || index != vod.playIndex || key != controller.progressKey()) return@launch
             val target = url.orEmpty()
             if (target.isNotEmpty() && !danmuSearchSeen.add(target)) return@launch
             danmuSearchTried++

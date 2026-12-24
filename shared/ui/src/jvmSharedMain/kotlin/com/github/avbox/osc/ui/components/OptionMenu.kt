@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.ui.theme.ContinuousMenuContainer
 import com.github.avbox.osc.ui.theme.ContinuousMenuItem
 import com.github.avbox.osc.ui.theme.LocalGlobalColorScheme
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.shared.ui.resources.*
 
 private val OptionMenuMinWidth = 156.dp
@@ -140,7 +141,7 @@ private fun OptionMenuCard(
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = scheme.primary,
+                    tint = controlAccent().color,
                     modifier = Modifier.size(18.dp),
                 )
             }

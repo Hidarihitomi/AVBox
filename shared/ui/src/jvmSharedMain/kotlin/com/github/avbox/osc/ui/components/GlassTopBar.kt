@@ -32,6 +32,15 @@ import kotlin.math.min
 
 val LocalTopBarGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
+class GlassSurfaceSlot(
+    val isActive: () -> Boolean = { true },
+    val surface: @Composable (Shape, Color) -> Modifier,
+)
+
+val LocalGlassSurfaceSlot = compositionLocalOf<GlassSurfaceSlot?> { null }
+
+val LocalHeroGlassSourceModifier = compositionLocalOf<Modifier> { Modifier }
+
 val LocalTopBarGlassPauseRecording = compositionLocalOf { { false } }
 
 @Composable
@@ -39,10 +48,18 @@ fun Modifier.glassTopBarSurface(
     shape: Shape,
     fallbackColor: Color,
     pressEffect: Boolean = true,
-): Modifier = glassSurface(LocalTopBarGlassBackdrop.current, shape, fallbackColor, pressEffect)
+): Modifier {
+    LocalGlassSurfaceSlot.current?.let { slot ->
+        return if (slot.isActive()) slot.surface(shape, fallbackColor) else Modifier.clip(shape).background(fallbackColor)
+    }
+    return glassSurface(LocalTopBarGlassBackdrop.current, shape, fallbackColor, pressEffect)
+}
 
 @Composable
-internal fun isTopBarGlassActive(): Boolean = glassEnabledFor(LocalTopBarGlassBackdrop.current)
+internal fun isTopBarGlassActive(): Boolean {
+    LocalGlassSurfaceSlot.current?.let { return it.isActive() }
+    return glassEnabledFor(LocalTopBarGlassBackdrop.current)
+}
 
 @Composable
 private fun glassEnabledFor(backdrop: Backdrop?): Boolean =
@@ -53,7 +70,12 @@ fun Modifier.glassSurface(
     shape: Shape,
     fallbackColor: Color,
     pressEffect: Boolean = true,
-): Modifier = glassSurface(emptyBackdrop(), shape, fallbackColor, pressEffect)
+): Modifier {
+    LocalGlassSurfaceSlot.current?.let { slot ->
+        return if (slot.isActive()) slot.surface(shape, fallbackColor) else Modifier.clip(shape).background(fallbackColor)
+    }
+    return glassSurface(emptyBackdrop(), shape, fallbackColor, pressEffect)
+}
 
 @Composable
 private fun Modifier.glassSurface(

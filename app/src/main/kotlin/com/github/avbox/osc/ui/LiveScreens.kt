@@ -85,6 +85,7 @@ import com.github.avbox.osc.ui.components.SettingsGroup
 import com.github.avbox.osc.ui.components.SettingsOptionRow
 import com.github.avbox.osc.ui.components.SettingsSwitchRow
 import com.github.avbox.osc.ui.components.SheetHeightFraction
+import com.github.avbox.osc.ui.theme.LocalThemeAccent
 import com.github.avbox.osc.ui.theme.cardContainer
 import com.github.avbox.shared.ui.resources.*
 import java.util.ArrayList
@@ -368,7 +369,7 @@ private fun TimeshiftBar(
             Icon(
                 imageVector = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                 contentDescription = stringResource(Res.string.player_play_pause),
-                tint = Color.White,
+                tint = LocalThemeAccent.current?.color ?: Color.White,
             )
         }
         val seekRange = 0f..max(timeshift.duration, 1).toFloat()

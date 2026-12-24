@@ -53,7 +53,7 @@ internal fun DesktopSearchAllPage(
         navigationIcon = {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .glassTopBarSurface(CircleShape, MaterialTheme.colorScheme.surfaceBright)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
@@ -62,7 +62,7 @@ internal fun DesktopSearchAllPage(
                     painter = painterResource(Res.drawable.ic_arrow_left),
                     contentDescription = stringResource(Res.string.common_back),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         },

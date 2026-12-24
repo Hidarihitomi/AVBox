@@ -1,6 +1,6 @@
 #coding=utf-8
 #!/usr/bin/python
-class Runner():  # 元类 默认的元类 type
+class Runner():
     def __init__(self,spider):
         self.spider = spider
     def getDependence(self):

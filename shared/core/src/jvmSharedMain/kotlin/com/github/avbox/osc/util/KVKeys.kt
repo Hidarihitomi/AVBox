@@ -2,6 +2,7 @@ package com.github.avbox.osc.util
 
 object KVKeys {
     const val CATEGORY_FILTER_SELECTIONS = "category_filter_selections"
+    const val HOME_SOURCE_ORDER = "home_source_order"
     const val API_URL = "api_url"
     const val EPG_URL = "epg_url"
     const val API_HISTORY = "api_history"

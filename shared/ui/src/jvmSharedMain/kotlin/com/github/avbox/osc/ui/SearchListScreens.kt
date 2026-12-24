@@ -39,6 +39,7 @@ import com.github.avbox.osc.ui.components.mouseDragScroll
 import com.github.avbox.osc.ui.page.SearchSourceResult
 import com.github.avbox.osc.ui.platform.PlatformLinearProgress
 import com.github.avbox.osc.ui.theme.filterChipColors
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.shared.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -92,6 +93,7 @@ fun SearchListResults(
                                     label = { Text(stringResource(Res.string.common_all)) },
                                     shape = RoundedCornerShape(20.dp),
                                     colors = MaterialTheme.colorScheme.filterChipColors(
+                                        accent = controlAccent(),
                                         containerColor = MaterialTheme.colorScheme.surfaceBright,
                                     ),
                                     border = null,
@@ -108,6 +110,7 @@ fun SearchListResults(
                                     label = { Text(result.sourceName) },
                                     shape = RoundedCornerShape(20.dp),
                                     colors = MaterialTheme.colorScheme.filterChipColors(
+                                        accent = controlAccent(),
                                         containerColor = MaterialTheme.colorScheme.surfaceBright,
                                     ),
                                     border = null,
@@ -145,12 +148,12 @@ fun SearchListResults(
                         Text(
                             text = stringResource(Res.string.common_all),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = controlAccent().color,
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = controlAccent().color,
                             modifier = Modifier.size(18.dp),
                         )
                     }

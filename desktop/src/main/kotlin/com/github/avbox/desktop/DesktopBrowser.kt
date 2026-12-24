@@ -4,7 +4,7 @@ import com.github.avbox.osc.util.AppLog
 import java.awt.Desktop
 import java.net.URI
 
-/** 用系统默认浏览器打开网页（配置中心、网盘扫码登录等 action 结果）。 */
+ 
 internal object DesktopBrowser {
 
     private const val TAG = "DesktopBrowser"

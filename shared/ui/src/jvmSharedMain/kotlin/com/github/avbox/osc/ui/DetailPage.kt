@@ -65,21 +65,6 @@ fun DetailPage(
                     retryText = "",
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (state.currentSourceName != null ||
-                    state.sourceChips.isNotEmpty() ||
-                    state.sourcesSearching
-                ) {
-                    DetailSourceCapsule(
-                        sourceChips = state.sourceChips,
-                        currentSourceName = state.currentSourceName,
-                        sourcesSearching = state.sourcesSearching,
-                        onSourceSwitch = host::onSourceSwitch,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .windowInsetsPadding(statusBarInsetsIgnoringVisibility())
-                            .padding(top = 6.dp + topInset, end = 16.dp),
-                    )
-                }
             }
 
             DetailPageState.Ready -> CompositionLocalProvider(

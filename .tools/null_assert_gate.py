@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""裸非空断言门（null_assert_gate）。
 
-口径（skill/avbox-code-review-spec.md「空安全与非空断言」）：
-- 判定域 = 共用底座的 `scan_roots()`（`app/src/main`、Chaquopy 源集 `app/src/python`、
-  `shared/<mod>/src/<*Main>`）；测试源集不在域内，`libs/backdrop`、`quickjs` 等
-  vendored 代码不在域内（历史口径为“只打印不计”，本脚本不扫也不计）；
-- 判定 = 代码投影里的裸 `!!`（注释与字符串内不计）；
-- 行级例外 = 本行或上一行带 `// null-assert: keep` 并登记理由；
-- 存量已归零：无基线时按 0 容忍；`--update` 只允许下调，并会按需重建基线文件。
-
-用法：
-  python .tools/null_assert_gate.py            # 校验（exit 0 = PASS）
-  python .tools/null_assert_gate.py --detail   # 逐条打印命中行
-  python .tools/null_assert_gate.py --raw      # 同时输出「字面量 / 剥离后」两套计数
-  python .tools/null_assert_gate.py --update   # 下调基线（无基线时按当前值重建）
-"""
 
 import argparse
 import json

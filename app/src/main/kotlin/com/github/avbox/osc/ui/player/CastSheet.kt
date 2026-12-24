@@ -54,15 +54,15 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun CastSheet(sheet: CastSheetState, onDismiss: () -> Unit) {
+fun CastSheet(sheet: CastSheetState, slideFromEnd: Boolean = false, onDismiss: () -> Unit) {
     AVBoxTheme(manageStatusBarIcons = false) {
-        CastSheetContent(sheet, onDismiss)
+        CastSheetContent(sheet, slideFromEnd, onDismiss)
     }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
+private fun CastSheetContent(sheet: CastSheetState, slideFromEnd: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivityOrNull() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -173,11 +173,34 @@ private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
         }
     }
 
-    PlayerDialog(onDismiss = onDismiss) {
+    val refreshDevices: () -> Unit = {
+        tvboxDevices = emptyList()
+        if (PermissionHelper.isLocalNetworkGranted(context)) {
+            applyGranted(true)
+        } else {
+            val act = activity
+            if (act != null) {
+                PermissionHelper.requestLocalNetwork(act) { granted, _ ->
+                    applyGranted(!granted.isNullOrEmpty())
+                }
+            }
+        }
+    }
+
+    PlayerDialog(
+        onDismiss = onDismiss,
+        slideFromEnd = slideFromEnd,
+        scrollSideContent = true,
+        sideHeader = {
+            PlayerSideHeader(stringResource(Res.string.cast_title), stringResource(Res.string.common_refresh), refreshDevices)
+        },
+    ) {
         val dismiss = LocalPlayerSheetDismiss.current
         SheetPanel(width = playerDim(PlayerDims.VS_520)) {
+            if (!slideFromEnd) {
                 Spacer(Modifier.height(playerDim(PlayerDims.VS_24)))
                 SheetTitle(stringResource(Res.string.cast_title))
+            }
                 Spacer(Modifier.height(playerDim(PlayerDims.VS_15)))
                 Text(
                     text = stringResource(Res.string.cast_hint),
@@ -239,27 +262,14 @@ private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(playerDim(PlayerDims.VS_20)))
-                Row(
-                    Modifier
-                        .padding(horizontal = playerDim(PlayerDims.VS_30))
-                        .fillMaxWidth()
-                        .height(playerDim(PlayerDims.VS_50)),
-                    horizontalArrangement = Arrangement.spacedBy(playerDim(PlayerDims.VS_20)),
-                ) {
-                    SheetButton(text = stringResource(Res.string.common_refresh), onClick = {
-                        tvboxDevices = emptyList()
-                        if (PermissionHelper.isLocalNetworkGranted(context)) {
-                            applyGranted(true)
-                        } else {
-                            val act = activity
-                            if (act != null) {
-                                PermissionHelper.requestLocalNetwork(act) { granted, _ ->
-                                    applyGranted(!granted.isNullOrEmpty())
-                                }
-                            }
-                        }
-                    }, modifier = Modifier.weight(1f))
-                    SheetButton(text = stringResource(Res.string.common_cancel), onClick = dismiss, modifier = Modifier.weight(1f))
+                if (!slideFromEnd) {
+                    Row(
+                        Modifier.padding(horizontal = playerDim(PlayerDims.VS_30)).fillMaxWidth().height(playerDim(PlayerDims.VS_50)),
+                        horizontalArrangement = Arrangement.spacedBy(playerDim(PlayerDims.VS_20)),
+                    ) {
+                        SheetButton(stringResource(Res.string.common_refresh), refreshDevices, Modifier.weight(1f))
+                        SheetButton(stringResource(Res.string.common_cancel), dismiss, Modifier.weight(1f))
+                    }
                 }
                 Spacer(Modifier.height(playerDim(PlayerDims.VS_24)))
             }

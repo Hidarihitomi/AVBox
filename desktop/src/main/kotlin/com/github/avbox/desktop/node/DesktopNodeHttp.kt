@@ -65,7 +65,7 @@ class DesktopNodeHttp(
         }
     }
 
-    /** 探针语义：连不上=Unhealthy，端点不存在/不匹配=Unknown（非 bootstrap 源），其余=Healthy。 */
+     
     fun health(port: Int, token: String, timeoutMs: Long): DesktopNodeHealth {
         if (port <= 0) return DesktopNodeHealth.Unhealthy
         val builder = Request.Builder().url("http://127.0.0.1:" + port + HEALTH_PATH).get()

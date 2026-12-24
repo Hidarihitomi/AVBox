@@ -170,6 +170,9 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(project(":libs:backdrop"))
     implementation(libs.capsule)
+    implementation(libs.coui)
+    implementation(libs.coui.material3)
+    implementation(libs.coui.icons)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import com.github.avbox.osc.ui.theme.controlAccent
+import com.github.avbox.osc.ui.theme.LocalGlobalColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +63,7 @@ fun HistoryRow(
     item: VodInfo,
     totalEpisodes: Int?,
     playedPercent: Int?,
-    // 必须传 State 且在行内取值：分钟跳动靠本行作用域失效驱动，不依赖父级是否重组
+
     nowMs: State<Long>,
     editMode: Boolean,
     selected: Boolean,
@@ -69,6 +72,8 @@ fun HistoryRow(
     onLongClick: () -> Unit,
 ) {
     var progressEntered by rememberSaveable { mutableStateOf(false) }
+    val playAccent = controlAccent()
+    val progressLabel = (LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme).primary
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(HistoryCardCorner),
@@ -146,7 +151,6 @@ fun HistoryRow(
                     (item.playIndex + 1).coerceIn(1, total).toFloat() / total
                 }
                 val barProgress = playedPercent?.let { it / 100f } ?: episodeFraction ?: 0f
-                val barColor = MaterialTheme.colorScheme.primary
                 val progressAnim = remember {
                     Animatable(if (progressEntered) barProgress else 0f)
                 }
@@ -165,7 +169,7 @@ fun HistoryRow(
                         modifier = Modifier
                             .weight(1f)
                             .height(5.dp),
-                        color = barColor,
+                        color = playAccent.color,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         drawStopIndicator = {},
                     )
@@ -178,14 +182,14 @@ fun HistoryRow(
                                 eps,
                             ),
                             style = MaterialTheme.typography.labelSmall,
-                            color = barColor,
+                            color = progressLabel,
                         )
                     } else if (playedPercent != null) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(Res.string.history_watched_percent, (barProgress * 100).roundToInt()),
                             style = MaterialTheme.typography.labelSmall,
-                            color = barColor,
+                            color = progressLabel,
                         )
                     }
                 }
@@ -217,13 +221,13 @@ fun HistoryRow(
                 modifier = Modifier
                     .size(HistoryPlayBadgeSize)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(playAccent.color),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
                     painter = painterResource(Res.drawable.player_ic_play),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                    colorFilter = ColorFilter.tint(Color.White),
                     modifier = Modifier.size(HistoryPlayIconSize),
                 )
             }
@@ -254,7 +258,7 @@ private fun historyTimeAgo(atMs: Long, nowMs: Long): String {
     }
 }
 
-// i18n: keep —— 匹配源数据(片名/备注)里的"第N集/期",不能翻
+// i18n: keep
 private val EpisodeTotalRegex = Regex("(\\d+)\\s*[集期]")
 
 fun parseEpisodeTotal(note: String?): Int? {

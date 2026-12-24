@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
@@ -35,6 +36,7 @@ actual fun PlatformMorphButton(
     modifier: Modifier,
     contentPadding: PaddingValues,
     interactionSource: MutableInteractionSource?,
+    colors: ButtonColors,
     content: @Composable RowScope.() -> Unit,
 ) {
     Button(
@@ -43,6 +45,7 @@ actual fun PlatformMorphButton(
         shapes = PressMorphButtonShapes,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
+        colors = colors,
         content = content,
     )
 }

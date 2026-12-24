@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.bean.MovieSort
 import com.github.avbox.osc.ui.theme.filterChipColors
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.shared.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -37,6 +38,7 @@ fun FilterSheet(
         title = stringResource(Res.string.filter_title, sort.name ?: ""),
     ) {
         val dismissAnimated = LocalSheetDismiss.current
+        val accent = controlAccent()
         var accepted by remember { mutableStateOf(false) }
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             sort.filters.forEach { filter ->
@@ -64,6 +66,7 @@ fun FilterSheet(
                             label = { Text(valueName) },
                             shape = RoundedCornerShape(18.dp),
                             colors = MaterialTheme.colorScheme.filterChipColors(
+                                accent = accent,
                                 containerColor = MaterialTheme.colorScheme.surfaceBright,
                             ),
                             border = null,
@@ -84,14 +87,14 @@ fun FilterSheet(
                         onConfirm(emptyMap())
                         dismissAnimated()
                     }
-                }) { Text(stringResource(Res.string.filter_clear)) }
+                }) { Text(stringResource(Res.string.filter_clear), color = accent.color) }
                 TextButton(onClick = {
                     if (!accepted) {
                         accepted = true
                         onConfirm(selection)
                         dismissAnimated()
                     }
-                }) { Text(stringResource(Res.string.common_confirm)) }
+                }) { Text(stringResource(Res.string.common_confirm), color = accent.color) }
             }
         }
     }

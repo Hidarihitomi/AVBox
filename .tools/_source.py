@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""门禁脚本共用的源码扫描底座：源集枚举 + 注释/字符串状态机。
 
-口径（与 skill 文档一致）：
-- 判定域 = `app/src/main`、`app/src/python`、`shared/<mod>/src/<*Main>/`；
-  测试源集（test / androidTest / androidUnitTest / commonTest / jvmTest / jvmSharedTest）
-  与 vendored 目录（libs/、quickjs/、pyramid/）不在判定域。
-- `code_projection`：注释与字符串字面量整体替换为空格，保留行号与列位。
-- `string_literals`：按出现顺序产出 (行号, 原始字面量内容, 引号形态)；
-  不做 `\\uXXXX` 解码（历史上即为扫描盲区，见 avbox-i18n-spec §7-A）。
-"""
 
 import re
 from pathlib import Path
@@ -29,7 +20,7 @@ SKIP_DIR_NAMES = {"build", ".gradle", ".git", ".kotlin", "node_modules"}
 
 
 def scan_roots():
-    """返回判定域内的源码根目录（不存在的自动跳过）。"""
+    
     roots = [REPO_ROOT / "app" / "src" / "main", REPO_ROOT / "app" / "src" / "python"]
     shared = REPO_ROOT / "shared"
     if shared.is_dir():
@@ -48,7 +39,7 @@ def is_test_path(path):
 
 
 def iter_source_files(roots=None):
-    """按稳定顺序枚举判定域内的 .kt / .java 文件。"""
+    
     seen = set()
     for root in roots or scan_roots():
         for path in sorted(root.rglob("*")):
@@ -68,10 +59,7 @@ def rel(path):
 
 
 def _scan(text):
-    """单遍状态机，返回 (code_projection, literals)。
-
-    literals: [{'line': int, 'end': int, 'value': str, 'kind': 'str'|'raw'|'char'}]
-    """
+    
     out = []
     literals = []
     i = 0
@@ -155,12 +143,12 @@ def _scan(text):
 
 
 def code_projection(text):
-    """去掉注释与字符串内容后的代码投影（保留换行与列位）。"""
+    
     return _scan(text)[0]
 
 
 def string_literals(text):
-    """按出现顺序返回字符串/字符字面量。"""
+    
     return _scan(text)[1]
 
 

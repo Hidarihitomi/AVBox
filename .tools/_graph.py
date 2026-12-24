@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""包依赖图共用底座：包枚举、import/FQN 边解析、强连通分量。
 
-口径：
-- 节点 = 判定域（`_source.scan_roots()`）内文件 `package` 声明所定义的包，范围限
-  项目自有命名空间 `com.github.*`（osc 主体 + shared.* 底座 + catvod 兼容层）与
-  `com.undcover.*`（Python 桥，否则它对 osc 的 6 个 import 会凭空消失）；第三方包不计；
-- `pkg_cycles` 的边只来自 `import` 行；`scc_full` 的边 = import 边 ∪ 代码投影里的
-  全限定名引用（`com.github.*`），因此 FQN 回边只有后者看得见；
-- import / FQN 的归属包 = 已知包集合中的**最长前缀**匹配（`import a.b.C` → `a.b`）；
-- 父子包之间的边**不计**（`osc.ui <-> osc.ui.page`、`osc.util <-> osc.util.kv`）：父子互 import
-  在 Kotlin 包布局里是常态，计入会把 UI 大包卷成 20 包假巨环；这类边的条数作为
-  `nested` 信息打印（不参与门禁）；
-- SCC = Tarjan；「环簇」= 节点数 ≥ 2 的 SCC 个数；`cyclic_nodes` = 所有环簇节点数之和
-  （大环拆成两个小环时 cluster 数会变多而 cyclic_nodes 下降，所以门禁卡后者）；
-  「互导对」= 双向边对数（用于捕获“新长出来的环藏在旧巨环里”这种增量）。
-"""
 
 import json
 import re
@@ -51,7 +36,7 @@ def collect_packages():
 
 
 def resolve_package(name, known):
-    """把 import / FQN 串归属到已知包：最长前缀匹配。"""
+    
     parts = name.split(".")
     while parts:
         candidate = ".".join(parts)
@@ -62,7 +47,7 @@ def resolve_package(name, known):
 
 
 def is_nested(first, second):
-    """父子包（任一向）：不计入图，只计数。"""
+    
     return first.startswith(second + ".") or second.startswith(first + ".")
 
 
@@ -105,7 +90,7 @@ def tarjan(nodes, edges):
     counter = [0]
 
     def visit(node):
-        # 迭代式 Tarjan：避免深递归
+
         work = [(node, 0)]
         while work:
             current, child_index = work.pop()
@@ -187,10 +172,7 @@ def save_section(section, values):
 
 
 def enforce(section, current, accept_new=False):
-    """只允许下调：环节点总数 / 最大 SCC 变大，或出现新互导对，即 FAIL。
-
-    环簇个数不作为增长指标：一个大环拆成两个小环时它会变多，但那是改进。
-    """
+    
     data = load_baseline()
     base = data.get(section)
     if base is None:

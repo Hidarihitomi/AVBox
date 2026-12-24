@@ -20,7 +20,7 @@ object SpiderReaper {
 
     private val started = AtomicBoolean(false)
 
-    /** 包裹一次真实的爬虫调用，保证期间实例不会被销毁。 */
+     
     fun <T> track(spider: Spider?, block: () -> T): T {
         if (spider == null || spider is SpiderNull) return block()
         begin(spider)
@@ -40,7 +40,7 @@ object SpiderReaper {
         if (counter.decrementAndGet() <= 0) inflight.remove(spider, counter)
     }
 
-    /** 让 spider 退役，稍后安全销毁。 */
+     
     fun retire(spider: Spider?) {
         if (spider == null || spider is SpiderNull) return
         ensureJanitor()

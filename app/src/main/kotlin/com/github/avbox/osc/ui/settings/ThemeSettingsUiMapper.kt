@@ -4,6 +4,7 @@ import com.github.avbox.osc.data.settings.GlassSettingsSnapshot
 import com.github.avbox.osc.data.settings.GlassSettingsStore
 import com.github.avbox.osc.data.settings.ThemeSettingsSnapshot
 import com.github.avbox.osc.data.settings.ThemeSettingsStore
+import com.github.avbox.osc.ui.platform.isBlurSupported
 import com.github.avbox.osc.ui.theme.LiquidGlassConfig
 import com.github.avbox.osc.ui.theme.ThemeConfig
 import com.github.avbox.osc.ui.theme.paletteStyleByName
@@ -19,7 +20,8 @@ internal fun ThemeSettingsSnapshot.toUi(): ThemeConfig = ThemeConfig(
 )
 
 internal fun GlassSettingsSnapshot.toUi(): LiquidGlassConfig = LiquidGlassConfig(
-    navbarEnabled = navbarEnabled,
+    // Android follows platform support, ignoring the old preference shared with desktop.
+    navbarEnabled = isBlurSupported(),
     controlsEnabled = controlsEnabled,
     blurDp = blurDp,
     distortionDp = distortionDp,
@@ -33,16 +35,6 @@ internal fun themeSettingsActions(): ThemeSettingsActions = ThemeSettingsActions
     setSeed = ThemeSettingsStore::setSeed,
     setStyle = { ThemeSettingsStore.setStyle(it.name) },
     setPureBlack = ThemeSettingsStore::setPureBlack,
-)
-
-internal fun glassSettingsActions(): GlassSettingsActions = GlassSettingsActions(
-    setNavbarEnabled = GlassSettingsStore::setNavbarEnabled,
-    setControlsEnabled = GlassSettingsStore::setControlsEnabled,
-    setBlurDp = GlassSettingsStore::setBlurDp,
-    setDistortionDp = GlassSettingsStore::setDistortionDp,
-    setTranslucency = GlassSettingsStore::setTranslucency,
-    setDispersion = GlassSettingsStore::setDispersion,
-    restoreDefaults = GlassSettingsStore::restoreDefaults,
 )
 
 internal object ThemeSettingsFlows {

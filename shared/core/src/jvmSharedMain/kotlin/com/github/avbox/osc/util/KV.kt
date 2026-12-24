@@ -70,7 +70,7 @@ object KV {
 
     private fun requireStore(): KeyValueStore {
         val instance = store
-        if (instance == null) throw IllegalStateException("KV 未安装存储后端") // i18n: keep(异常消息)
+        if (instance == null) throw IllegalStateException("KV 未安装存储后端") // i18n: keep
         return instance
     }
 }
