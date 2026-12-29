@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_window_accent">@android:color/system_accent1_600</color>
+
+    <color name="window_background">#F0F1F2</color>
+</resources>
