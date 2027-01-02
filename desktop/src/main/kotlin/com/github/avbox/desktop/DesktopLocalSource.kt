@@ -5,8 +5,11 @@ import com.github.avbox.osc.util.MD5
 import com.github.avbox.osc.util.PySourcePack
 import com.github.avbox.shared.core.PlatformEnv
 import java.io.File
-import java.net.URLDecoder
+import java.net.URI
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
 
 internal object DesktopLocalSource {
 
@@ -53,21 +56,23 @@ internal object DesktopLocalSource {
 
     fun removeForApi(api: String?): Boolean {
         val text = api?.trim().orEmpty()
-        if (!text.startsWith("file://")) return false
         val file = fileFromFileUrl(text) ?: return false
-        val dir = file.absoluteFile.parentFile ?: return false
+        val dir = file.parentFile ?: return false
+        if (file.name != "spider_${dir.name.take(8)}.py") return false
         return deletePack(dir)
     }
 
+    @OptIn(ExperimentalPathApi::class)
     private fun deletePack(dir: File): Boolean {
         val root = rootDir().absoluteFile
         val target = dir.absoluteFile
         if (target.parentFile != root) return false
         if (!isPackName(target.name)) return false
+        if (Files.isSymbolicLink(root.toPath()) || Files.isSymbolicLink(target.toPath())) return false
         if (!target.isDirectory) return false
         val hasSpider = target.listFiles()?.any { it.isFile && it.name.startsWith("spider_") } == true
         if (!hasSpider) return false
-        val removed = target.deleteRecursively()
+        val removed = runCatching { target.toPath().deleteRecursively() }.isSuccess
         AppLog.i("$TAG remove pack: " + target.absolutePath + " ok=" + removed)
         return removed
     }
@@ -81,19 +86,24 @@ internal object DesktopLocalSource {
         val text = origin.trim()
         if (text.isEmpty()) return null
         return when {
-            text.startsWith("file://") -> fileFromFileUrl(text)
+            text.startsWith("file:", ignoreCase = true) -> fileFromFileUrl(text)
             text.contains("://") -> null
             else -> File(text)
         }
     }
 
+    private val legacyDrive = Regex("^file://(?=[a-z]:/)", RegexOption.IGNORE_CASE)
+
+    private val encodedSeparator = Regex("%2f|%5c|%00", RegexOption.IGNORE_CASE)
+
     private fun fileFromFileUrl(text: String): File? {
-        val body = text.removePrefix("file://").removePrefix("/")
-        if (body.isEmpty()) return null
-        return try {
-            File(URLDecoder.decode(body, "UTF-8"))
-        } catch (th: Throwable) {
-            null
-        }
+        if (!text.startsWith("file:/", ignoreCase = true)) return null
+        val url = text.replaceFirst(legacyDrive, "file:///")
+        return runCatching {
+            val uri = URI(url.replace(" ", "%20"))
+            if (uri.rawAuthority != null || uri.rawPath.startsWith("//")) return null
+            if (encodedSeparator.containsMatchIn(uri.rawPath)) return null
+            File(uri).takeIf { it.isAbsolute }
+        }.getOrNull()
     }
 }

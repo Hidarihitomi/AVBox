@@ -11,7 +11,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -19,12 +18,13 @@ object SearchDiscoveryApi {
 
     private const val TAG = "SearchDiscoveryApi"
 
+    // A current-year restriction can leave the entire ranking with only a few entries in January.
     private const val DOUBAN_HOT_URL =
-        "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=&playable=1&start=0&year_range="
+        "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=&playable=1&start=0"
 
     private const val DOUBAN_REFERER = "https://movie.douban.com/"
 
-    private const val HOT_SEARCH_LIMIT = 20
+    private const val HOT_SEARCH_LIMIT = 10
 
     private const val SUGGEST_URL = "https://suggest.video.iqiyi.com/?if=mobile&key="
 
@@ -37,28 +37,43 @@ object SearchDiscoveryApi {
 
     suspend fun hotSearch(userAgent: String = DEFAULT_UA): List<String> = withContext(Dispatchers.IO) {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
-        val cached = KV.get(KVKeys.HOME_HOT, "")
-        if (KV.get(KVKeys.HOME_HOT_DAY, "") == today && cached.isNotEmpty()) {
-            val titles = parseHotTitles(cached)
-            if (titles.isNotEmpty()) return@withContext titles
-        }
-        val year = Calendar.getInstance().get(Calendar.YEAR)
-        try {
-            val body = Http.get(DOUBAN_HOT_URL + year + "," + year) {
-                headers("User-Agent", userAgent)
-                headers("Referer", DOUBAN_REFERER)
-            }
-            val titles = parseHotTitles(body)
-            if (titles.isNotEmpty()) {
+        loadHotSearch(
+            today = today,
+            cachedDay = KV.get(KVKeys.HOME_HOT_DAY, ""),
+            cachedBody = KV.get(KVKeys.HOME_HOT, ""),
+            fetch = {
+                Http.get(DOUBAN_HOT_URL) {
+                    headers("User-Agent", userAgent)
+                    headers("Referer", DOUBAN_REFERER)
+                }
+            },
+            save = { body ->
                 KV.put(KVKeys.HOME_HOT, body)
                 KV.put(KVKeys.HOME_HOT_DAY, today)
-            }
-            titles
+            },
+        )
+    }
+
+    internal suspend fun loadHotSearch(
+        today: String,
+        cachedDay: String,
+        cachedBody: String,
+        fetch: suspend () -> String,
+        save: (String) -> Unit,
+    ): List<String> {
+        val cachedTitles = parseHotTitles(cachedBody)
+        // Refresh short legacy year-filtered caches instead of freezing them for another day.
+        if (cachedDay == today && cachedTitles.size == HOT_SEARCH_LIMIT) return cachedTitles
+        return try {
+            val body = fetch()
+            val titles = parseHotTitles(body)
+            if (titles.isNotEmpty()) save(body)
+            titles.ifEmpty { cachedTitles }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.d(TAG, "hot search request failed")
-            parseHotTitles(KV.get(KVKeys.HOME_HOT, ""))
+            cachedTitles
         }
     }
 
@@ -77,11 +92,14 @@ object SearchDiscoveryApi {
         return withContext(Dispatchers.IO) { parseSuggest(body) }
     }
 
-    private fun parseHotTitles(json: String): List<String> = try {
+    internal fun parseHotTitles(json: String): List<String> = try {
         val arr = JSONObject(json).optJSONArray("data") ?: return emptyList()
-        (0 until minOf(arr.length(), HOT_SEARCH_LIMIT))
-            .mapNotNull { arr.optJSONObject(it)?.optString("title")?.takeIf { title -> title.isNotEmpty() } }
-    } catch (e: Throwable) {
+        (0 until arr.length()).asSequence()
+            .mapNotNull { arr.optJSONObject(it)?.optString("title")?.trim()?.takeIf(String::isNotEmpty) }
+            .distinct()
+            .take(HOT_SEARCH_LIMIT)
+            .toList()
+    } catch (e: Exception) {
         emptyList()
     }
 

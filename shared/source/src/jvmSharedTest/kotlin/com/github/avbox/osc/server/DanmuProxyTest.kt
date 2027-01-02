@@ -46,6 +46,8 @@ class DanmuProxyTest {
             override fun onProgressKeysCleared(keys: List<String>) = Unit
         }
         ServerQueryPorts.ports = object : ServerQueryPort {
+            override fun danmuEpisodeIndex(label: String): String = DanmakuApi.episodeIndex(label)
+
             override fun dashData(): String? = null
             override fun proxyLocal(params: MutableMap<String, String>): Array<Any?> {
                 received.add(params.toMap())

@@ -2,6 +2,7 @@ package com.github.avbox.desktop
 
 import com.github.avbox.osc.net.StreamProxy
 import com.github.avbox.osc.net.SuperParse
+import com.github.avbox.osc.player.danmu.DanmakuApi
 import com.github.avbox.osc.server.ControlManager
 import com.github.avbox.osc.server.ServerQueryPort
 import com.github.avbox.osc.server.ServerQueryPorts
@@ -24,6 +25,8 @@ object DesktopProxyServer {
         manager.bindHost = LOOPBACK
         LocalAddress.provider = { manager.getAddress(true) }
         ServerQueryPorts.ports = object : ServerQueryPort {
+            override fun danmuEpisodeIndex(label: String): String = DanmakuApi.episodeIndex(label)
+
             override fun dashData(): String? = dashSlot
 
             override fun proxyLocal(params: MutableMap<String, String>): Array<Any?>? =

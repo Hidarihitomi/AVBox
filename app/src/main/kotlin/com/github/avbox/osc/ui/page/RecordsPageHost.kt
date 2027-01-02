@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.avbox.osc.util.SubscribeList
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,7 +34,7 @@ fun RecordsPageHost(contentPadding: PaddingValues = PaddingValues(0.dp)) {
     val collectItems by collectVm.items.collectAsStateWithLifecycle()
     val collectLoading by collectVm.loading.collectAsStateWithLifecycle()
     val collectPlacementAnim by collectVm.placementAnim.collectAsStateWithLifecycle()
-    val collectUnavailable by collectVm.unavailableKeys.collectAsStateWithLifecycle()
+    val collectUnavailable by collectVm.unavailableIds.collectAsStateWithLifecycle()
     val collectColumns by collectVm.collectColumns.collectAsStateWithLifecycle()
     val collectEdit by collectVm.editMode.collectAsStateWithLifecycle()
     val collectSelected by collectVm.selected.collectAsStateWithLifecycle()
@@ -72,16 +73,18 @@ fun RecordsPageHost(contentPadding: PaddingValues = PaddingValues(0.dp)) {
         clearHistory = { historyVm.deleteAll() },
         clearCollect = { collectVm.deleteAll() },
         openHistoryItem = { item ->
+            cancelPendingReopen()
             context.jumpToDetail(item.id, item.sourceKey, item.name, item.pic)
         },
         openCollectItem = { item ->
+            cancelPendingReopen()
             val cid = item.cid.orEmpty()
             when {
-                cid.isEmpty() || cid == collectVm.currentCid ->
+                cid.isEmpty() || (cid == collectVm.currentCid && AppBootstrap.state.value !is AppBootstrap.Boot.Loading) ->
                     context.jumpToDetail(item.vodId, item.sourceKey, item.name, item.pic, collect = true)
 
                 SubscribeList.vodUrls().contains(cid) ->
-                    scope.launch {
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         reopenViaSubscription(
                             context = context,
                             cid = cid,

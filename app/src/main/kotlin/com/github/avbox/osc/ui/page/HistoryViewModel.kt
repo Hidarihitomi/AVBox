@@ -11,9 +11,9 @@ import com.github.avbox.osc.event.UiChange
 import com.github.avbox.osc.event.UiEvents
 import com.github.avbox.osc.data.AppGraph
 import com.github.avbox.osc.data.EpisodeTotals
+import com.github.avbox.osc.data.HistoryRemoval
 import com.github.avbox.osc.data.HistoryRepository
 import com.github.avbox.osc.data.PlaybackProgress
-import com.github.avbox.osc.data.WatchProgressStore
 import com.github.avbox.osc.data.settings.SearchSettingsStore
 import com.github.avbox.osc.data.settings.UiSettingsStore
 import com.github.avbox.osc.util.KVKeys
@@ -50,6 +50,9 @@ class HistoryViewModel(
     private val _incognito = MutableStateFlow(UiSettingsStore.current.incognito)
     val incognito = _incognito.asStateFlow()
 
+    @Volatile
+    private var displayedCid: String? = null
+
     init {
         observeUiEvents()
         viewModelScope.launch(Dispatchers.IO) {
@@ -58,10 +61,12 @@ class HistoryViewModel(
                     SearchSettingsStore.state.map { HistoryHelper.getHisNum(it.historyNumIndex) }
                         .distinctUntilChanged()
                         .flatMapLatest { limit -> history.observeVodRecords(cid, limit) }
+                        .map { cid to it }
                 },
                 UiSettingsStore.state.map { it.incognito }.distinctUntilChanged(),
-            ) { list, hidden -> list to hidden }
-                .collect { (list, hidden) ->
+            ) { (cid, list), hidden -> Triple(cid, list, hidden) }
+                .collect { (cid, list, hidden) ->
+                    displayedCid = cid
                     _incognito.value = hidden
                     _items.value = if (hidden) emptyList() else list
                     _episodeTotals.value = if (hidden) emptyMap() else EpisodeTotals.snapshot()
@@ -97,6 +102,7 @@ class HistoryViewModel(
                 _placementAnim.value = false
                 _scrollSignal.value++
                 viewModelScope.launch(Dispatchers.IO) {
+                    _episodeTotals.value = EpisodeTotals.snapshot()
                     history.sweepDuplicates()
                 }
             }
@@ -140,7 +146,7 @@ class HistoryViewModel(
                 }
             }
             if (cacheChanged) KV.put(KVKeys.SOURCE_NAME_CACHE, cache)
-            if (listChanged) _items.value = resolvedItems.toList()
+            if (listChanged) _items.compareAndSet(list, resolvedItems)
         }
     }
 
@@ -170,23 +176,19 @@ class HistoryViewModel(
 
     fun deleteSelected(list: List<VodInfo>) {
         if (list.isEmpty()) return
+        val cid = displayedCid ?: return
         _placementAnim.value = true
-        viewModelScope.launch(Dispatchers.IO) {
-            list.forEach { item ->
-                history.deleteVodRecord(item.sourceKey, item)
-                WatchProgressStore.clearOwner(WatchProgressStore.ownerOf(item))
-                TrackMemory.delete(TrackMemory.contentKey(item.sourceKey, item.id))
-            }
-        }
+        viewModelScope.launch { history.deleteVodRecords(cid, list, ::clearTracks) }
     }
 
     fun deleteAll() {
+        val cid = displayedCid ?: return
         _placementAnim.value = false
-        viewModelScope.launch(Dispatchers.IO) {
-            history.deleteVodRecordAll()
-            WatchProgressStore.clearAll()
-            TrackMemory.deleteAll()
-        }
+        viewModelScope.launch { history.deleteVodRecordAll(cid, ::clearTracks) }
+    }
+
+    private fun clearTracks(removal: HistoryRemoval) {
+        removal.unreferencedKeys(TrackMemory::contentKey).forEach(TrackMemory::delete)
     }
 
     companion object {

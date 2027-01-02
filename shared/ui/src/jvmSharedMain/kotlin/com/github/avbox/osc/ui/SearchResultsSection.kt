@@ -6,8 +6,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -30,6 +34,11 @@ import com.github.avbox.shared.ui.resources.search_no_result
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
+internal fun Modifier.searchResultInsets(): Modifier = windowInsetsPadding(
+    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+)
+
+@Composable
 fun SearchEmptyBox(text: String) {
     LoadStateBox(
         state = LoadState.Empty,
@@ -37,7 +46,7 @@ fun SearchEmptyBox(text: String) {
         errorText = "",
         retryText = "",
         emptyIconRes = Res.drawable.ic_empty_record,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().searchResultInsets(),
     )
 }
 

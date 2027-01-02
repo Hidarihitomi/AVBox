@@ -68,10 +68,33 @@ object AppBootstrap {
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val bootGeneration = BootGeneration()
     private val initMutex = Mutex()
+    private val invalidationMutex = Mutex()
     private var started = false
+
+    // Generation changes and state publication must be atomic with respect to each
+    // other. Never hold this monitor across loading, parsing or search refresh.
+    @Synchronized
+    private fun beginLoad(): Long {
+        val generation = bootGeneration.next()
+        _state.value = Boot.Loading
+        return generation
+    }
+
+    @Synchronized
+    private fun publishIfCurrent(generation: Long, error: String? = null, refreshed: Boolean = false): Boolean {
+        if (!bootGeneration.isLatest(generation)) return false
+        _state.value = when {
+            error != null -> Boot.Error(error)
+            refreshed -> Boot.Ready(bootGeneration.next())
+            else -> Boot.Ready(generation)
+        }
+        return true
+    }
 
     private fun installServerPorts() {
         ServerQueryPorts.ports = object : ServerQueryPort {
+            override fun danmuEpisodeIndex(label: String): String = DanmakuApi.episodeIndex(label)
+
             override fun dashData(): String? = PlaybackDashSlot.data
 
             override fun proxyLocal(params: MutableMap<String, String>): Array<Any?>? =
@@ -129,7 +152,7 @@ object AppBootstrap {
         installServerPorts()
         installUiPorts()
         installSettingsEffects()
-        val generation = bootGeneration.next()
+        val generation = beginLoad()
         scope.launch {
             Probe.trace("boot:bootstrapRepair") { FileUtils.repairBogusNativeLibs() }
             Probe.trace("boot:bootstrapBootGuard") { BootGuard.disableBootLoopingSource() }
@@ -139,31 +162,44 @@ object AppBootstrap {
     }
 
     fun retry() {
+        val generation = beginLoad()
         ApiConfig.get().cancelPendingLoads()
-        _state.value = Boot.Loading
-        startInit(forceFresh = true, offline = false)
+        startInit(forceFresh = true, offline = false, generation = generation)
     }
 
     fun continueOffline() {
-        _state.value = Boot.Loading
-        startInit(forceFresh = false, offline = true)
+        startInit(forceFresh = false, offline = true, generation = beginLoad())
     }
 
     fun onApiUrlChanged() {
-        val generation = bootGeneration.next()
+        val generation = beginLoad()
         ApiConfig.get().cancelPendingLoads()
-        _state.value = Boot.Loading
         AppLog.debugI("echo-switch: request")
         scope.launch {
-            val startedAt = System.currentTimeMillis()
-            ApiConfig.get().invalidateVodConfig()
-            AppLog.debugI("echo-switch: invalidate dt=" + (System.currentTimeMillis() - startedAt) + "ms")
-            SearchSourcesState.refresh()
-            subscriptionCidFlow.value = CurrentSubscription.cid()
+            invalidationMutex.withLock {
+                if (!bootGeneration.isLatest(generation)) return@launch
+                val startedAt = System.currentTimeMillis()
+                ApiConfig.get().invalidateVodConfig()
+                AppLog.debugI("echo-switch: invalidate dt=" + (System.currentTimeMillis() - startedAt) + "ms")
+                SearchSourcesState.refresh()
+                if (!bootGeneration.isLatest(generation)) return@launch
+                subscriptionCidFlow.value = CurrentSubscription.cid()
+            }
             startInit(forceFresh = true, offline = false, generation = generation)
         }
     }
 
+    @Synchronized
+    internal fun switchForNavigation(cid: String): Long {
+        if (cid != CurrentSubscription.cid()) switchVodSubscription(cid)
+        return bootGeneration.current()
+    }
+
+    @Synchronized
+    internal fun isCurrentSubscription(cid: String, generation: Long): Boolean =
+        bootGeneration.isLatest(generation) && CurrentSubscription.cid() == cid
+
+    @Synchronized
     fun switchVodSubscription(url: String): Boolean {
         val followLive = ApiConfig.isLiveFollowVod()
         if (ConfigRepository.switchVodSource(url)) {
@@ -174,10 +210,10 @@ object AppBootstrap {
         return followLive
     }
 
-    private fun startInit(forceFresh: Boolean, offline: Boolean, generation: Long = bootGeneration.next()) {
+    private fun startInit(forceFresh: Boolean, offline: Boolean, generation: Long) {
         scope.launch {
             initMutex.withLock {
-                if (!offline && !bootGeneration.isLatest(generation)) {
+                if (!bootGeneration.isLatest(generation)) {
                     return@withLock
                 }
                 var dataInitOk = offline
@@ -189,9 +225,7 @@ object AppBootstrap {
                             dataInitOk = true
                             jarInitOk = true
                         } else {
-                            if (bootGeneration.isLatest(generation)) {
-                                _state.value = Boot.Error(err)
-                            }
+                            publishIfCurrent(generation, error = err)
                             return@withLock
                         }
                     } else {
@@ -208,7 +242,7 @@ object AppBootstrap {
                 if (dataInitOk && jarInitOk && bootGeneration.isLatest(generation)) {
                     ApiConfig.get().warmSearchSpiders()
                     SearchSourcesState.refresh()
-                    _state.value = Boot.Ready(generation)
+                    if (!publishIfCurrent(generation)) return@withLock
                     if (!offline && !forceFresh) {
                         scheduleConfigRefresh(generation)
                         scheduleLiveConfigRefresh(generation)
@@ -252,14 +286,19 @@ object AppBootstrap {
                     AppLog.debugI("echo-config-refresh: no baseline")
                     return@withLock
                 }
-                val apiUrl = KV.get(KVKeys.API_URL, "")
+                val apiUrl = synchronized(this@AppBootstrap) {
+                    if (!bootGeneration.isLatest(generation)) return@withLock
+                    ConfigRepository.vodUrl()
+                }
+                fun stillCurrent() = bootGeneration.isLatest(generation) && ConfigRepository.vodUrl() == apiUrl
                 try {
                     ApiConfig.get().applyRefreshedConfig(apiUrl, newBody)
                 } catch (th: Throwable) {
                     AppLog.e("AppBootstrap", th)
-                    rollbackConfig(apiUrl, oldBody)
+                    if (stillCurrent()) rollbackConfig(apiUrl, oldBody)
                     return@withLock
                 }
+                if (!stillCurrent()) return@withLock
                 if (!ApiConfig.get().getSpider().isNullOrEmpty()) {
                     val jarErr = try {
                         awaitLoadJar()
@@ -267,6 +306,7 @@ object AppBootstrap {
                         AppLog.e("AppBootstrap", th)
                         "jar load failed"
                     }
+                    if (!stillCurrent()) return@withLock
                     if (jarErr != null) {
                         rollbackConfig(apiUrl, oldBody)
                         return@withLock
@@ -274,8 +314,9 @@ object AppBootstrap {
                 }
                 ApiConfig.get().warmSearchSpiders()
                 SearchSourcesState.refresh()
-                AppLog.debugI("echo-config-refresh: applied")
-                _state.value = Boot.Ready(bootGeneration.next())
+                if (stillCurrent() && publishIfCurrent(generation, refreshed = true)) {
+                    AppLog.debugI("echo-config-refresh: applied")
+                }
             }
         }
     }

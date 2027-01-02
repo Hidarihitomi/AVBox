@@ -221,7 +221,7 @@ fun RailResults(
 
     val focusManager = LocalFocusManager.current
 
-    Row(modifier = Modifier.fillMaxSize()) {
+    Row(modifier = Modifier.fillMaxSize().searchResultInsets()) {
         LazyColumn(
             state = railState,
             modifier = Modifier

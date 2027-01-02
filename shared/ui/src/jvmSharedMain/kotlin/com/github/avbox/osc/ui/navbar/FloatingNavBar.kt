@@ -59,7 +59,7 @@ import androidx.compose.ui.util.lerp
 import com.github.avbox.osc.ui.platform.isLensSupported
 import com.github.avbox.osc.ui.theme.LiquidGlassConfig
 import com.github.avbox.osc.ui.theme.LocalGlobalColorScheme
-import com.github.avbox.osc.ui.theme.LocalThemeAccent
+import com.github.avbox.osc.ui.theme.controlAccent
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
 import com.github.avbox.osc.ui.theme.continuousCapsule
 import com.github.avbox.osc.ui.theme.isDark
@@ -153,7 +153,7 @@ fun FloatingNavBar(
     val isBlurEnabled = config.navbarEnabled
     val isHorizontal = axis == NavAxis.Horizontal
 
-    val accentColor = LocalThemeAccent.current?.color ?: (LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme).primary
+    val accentColor = controlAccent().color
     val solidColor = solidContainerColor ?: MaterialTheme.colorScheme.surfaceContainer
     val containerColor = (if (isBlurEnabled) MaterialTheme.colorScheme.surfaceContainer else solidColor).copy(
         alpha = if (isBlurEnabled) 0.4f * config.containerAlphaScale else 1f
@@ -609,7 +609,7 @@ private fun NavTabItem(
     val scale = LocalNavTabScale.current
     val scheme = LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme
     val iconColor = if (selected) {
-        LocalThemeAccent.current?.color ?: scheme.onSecondaryContainer
+        controlAccent().color
     } else {
         scheme.onSurfaceVariant
     }

@@ -233,7 +233,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     }
 
     suspend fun awaitInlineLanding(): Boolean {
-        if (vm.playMode.value != DetailPlayMode.Inline) return true
+        if (vm.playMode.value != DetailPlayMode.Inline) return vm.playMode.value == DetailPlayMode.Fullscreen
         snapshotFlow { morph.value }.first { it >= DetailInlineSettleProgress }
         return vm.playMode.value != DetailPlayMode.Detail
     }
@@ -304,7 +304,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     LaunchedEffect(playSignal) {
         if (playSignal > 0) {
             if (!awaitInlineLanding()) return@LaunchedEffect
-            activity.playCurrent()
+            if (playSignal == vm.playSignal.value) activity.playCurrent()
         }
     }
 
@@ -341,6 +341,13 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         if (enteringFullscreen) activity.settleRotationAfterExit()
         activity.applyFullscreen(full || enteringFullscreen)
         onDispose { }
+    }
+
+    LaunchedEffect(rotating, full, enteringFullscreen) {
+        if (rotating && !full && !enteringFullscreen) {
+            delay(1200L)
+            if (!vm.fullScreen.value && !vm.enteringFullscreen.value) activity.settleRotationAfterExit()
+        }
     }
 
     LaunchedEffect(enteringFullscreen, exitingFullscreen) {

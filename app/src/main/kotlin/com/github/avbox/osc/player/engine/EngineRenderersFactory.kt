@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.ExperimentalApi::class, androidx.media3.common.util.UnstableApi::class)
+
 package com.github.avbox.osc.player.engine
 
 import android.content.Context
@@ -175,7 +177,7 @@ class EngineRenderersFactory(
             if (Build.VERSION.SDK_INT >= 34) {
                 builder = builder.experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(false)
             }
-            out[i] = ReplayableCacheVideoRenderer(builder, lateThresholdToDropDecoderInputUs, videoCodecObserver)
+            out[i] = ReplayableCacheVideoRenderer(builder, videoCodecObserver)
             AppLog.i(
                 "echo-exo-video-renderer: replayable cache on, usesExoSelector=true " +
                     "preferSoft=${CodecPreferences.preferSoftwareDecode}",

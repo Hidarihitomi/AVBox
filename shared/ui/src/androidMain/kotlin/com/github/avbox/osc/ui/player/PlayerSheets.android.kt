@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.lerp
 import com.github.avbox.osc.ui.components.selectionProgress
 import androidx.compose.foundation.shape.CircleShape
 import com.itos.coui.segmentbutton.SegmentedControl
+import com.itos.coui.slider.CouiSliderDefaults
 import com.itos.coui.slider.Slider
 import com.github.avbox.osc.player.state.ParamsTab
 import org.jetbrains.compose.resources.stringResource
@@ -56,7 +57,7 @@ private val PanelShape = CouiShape(32.dp)
 internal actual fun PlatformSheetPanel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier.shadow(6.dp, PanelShape, clip = true)
-            .background(CouiTheme.colorScheme.surface.copy(alpha = 0.92f)),
+            .background(CouiTheme.colorScheme.surface),
         content = content,
     )
 }
@@ -167,7 +168,13 @@ internal actual fun PlayerParamsSlider(
     steps: Int,
     onValueChangeFinished: () -> Unit,
 ) {
+    // Match SheetButton exactly, including dark palettes with a light accent and dark marks.
+    val palette = CouiTheme.colorScheme
     Slider(
+        colors = CouiSliderDefaults.colors(palette.accent, dark = CouiTheme.isDark).copy(
+            thumb = palette.onAccent,
+            activeTick = palette.onAccent,
+        ),
         value = value.coerceIn(valueRange),
         valueRange = valueRange,
         steps = steps,

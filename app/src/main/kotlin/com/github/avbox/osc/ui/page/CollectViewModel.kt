@@ -21,11 +21,22 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal fun unavailableCollectIds(
+    items: List<CollectRowModel>,
+    currentCid: String,
+    knownCids: Set<String>,
+    hasSource: (String?) -> Boolean,
+): Set<Int> = items.mapNotNullTo(mutableSetOf()) { item ->
+    val cid = item.cid.orEmpty()
+    val unavailable = if (cid.isEmpty() || cid == currentCid) !hasSource(item.sourceKey) else cid !in knownCids
+    item.id.takeIf { unavailable }
+}
+
 class CollectViewModel(
     private val collect: CollectRepository = AppGraph.collectRepository,
 ) : ViewModel(), TmdbPosterCache {
 
-    val currentCid: String get() = AppGraph.collectRepository.currentCid()
+    val currentCid: String get() = collect.currentCid()
 
     private fun VodCollect.toRowModel(): CollectRowModel = CollectRowModel(
         id = id,
@@ -48,8 +59,8 @@ class CollectViewModel(
     private val _items = MutableStateFlow<List<CollectRowModel>>(emptyList())
     val items: StateFlow<List<CollectRowModel>> = _items.asStateFlow()
 
-    private val _unavailableKeys = MutableStateFlow<Set<String>>(emptySet())
-    val unavailableKeys: StateFlow<Set<String>> = _unavailableKeys.asStateFlow()
+    private val _unavailableIds = MutableStateFlow<Set<Int>>(emptySet())
+    val unavailableIds: StateFlow<Set<Int>> = _unavailableIds.asStateFlow()
 
     private val _editMode = MutableStateFlow(false)
     val editMode: StateFlow<Boolean> = _editMode.asStateFlow()
@@ -81,20 +92,9 @@ class CollectViewModel(
 
     private fun recomputeUnavailableNow() {
         if (AppBootstrap.state.value !is AppBootstrap.Boot.Ready) return
-        _unavailableKeys.value = computeUnavailable(_items.value)
-    }
-
-    private fun computeUnavailable(list: List<CollectRowModel>): Set<String> {
-        val current = collect.currentCid()
-        val known = SubscribeList.vodUrls()
-        return list.filter { item ->
-            val cid = item.cid.orEmpty()
-            if (cid.isNotEmpty() && !known.contains(cid)) {
-                true
-            } else {
-                (cid.isEmpty() || cid == current) && ApiConfig.get().getSource(item.sourceKey) == null
-            }
-        }.mapNotNull { it.sourceKey }.toSet()
+        _unavailableIds.value = unavailableCollectIds(_items.value, collect.currentCid(), SubscribeList.vodUrls()) {
+            ApiConfig.get().getSource(it) != null
+        }
     }
 
     fun enterEdit() {

@@ -41,6 +41,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -129,6 +130,8 @@ internal fun BootErrorDialog(message: String?, onRetry: () -> Unit, onContinueOf
 @Composable
 private fun MainContent() {
     val context = LocalContext.current
+    val sourceDisabledText by rememberUpdatedState(androidStringResource(R.string.toast_source_auto_disabled))
+    val exitText by rememberUpdatedState(androidStringResource(R.string.toast_press_again_to_exit))
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { AppTab.entries.size })
     val homeViewModel: HomeViewModel = viewModel()
@@ -140,7 +143,7 @@ private fun MainContent() {
                 homeViewModel.markDefaultLiveLaunched()
                 val disabled = BootGuard.takeSafeDisabledNotice()
                 if (disabled.isNotEmpty()) {
-                    PlatformToast.show(context.getString(R.string.toast_source_auto_disabled), true)
+                    PlatformToast.show(sourceDisabledText, true)
                 }
                 if (homeViewModel.uiSettings.value.defaultLoadLive) {
                     context.startActivity(Intent(context, LivePlayActivity::class.java))
@@ -162,7 +165,7 @@ private fun MainContent() {
             ControlManager.get().stopServer()
             (context as? Activity)?.finishAffinity()
         } else {
-            PlatformToast.show(context.getString(R.string.toast_press_again_to_exit))
+            PlatformToast.show(exitText)
         }
     }
 

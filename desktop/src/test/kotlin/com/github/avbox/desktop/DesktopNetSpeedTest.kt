@@ -2,6 +2,7 @@ package com.github.avbox.desktop
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,9 +11,14 @@ class DesktopNetSpeedTest {
     @Test
     fun totalReceivedBytesIsPlausible() {
         val total = DesktopNetSpeed.readTotalBytes()
-        assertNotNull(total)
-        assertEquals(0L, requireNotNull(total) / UPPER_BOUND)
-        assertTrue("total=$total", requireNotNull(total) > 0L)
+        if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+            assertNotNull(total)
+            assertEquals(0L, requireNotNull(total) / UPPER_BOUND)
+            assertTrue("total=$total", requireNotNull(total) > 0L)
+        } else {
+            assertNull(total)
+            assertEquals(0L, DesktopNetSpeed.sample())
+        }
     }
 
     @Test

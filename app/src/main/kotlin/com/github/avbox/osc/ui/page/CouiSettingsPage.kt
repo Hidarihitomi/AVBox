@@ -185,6 +185,15 @@ fun CouiSettingsPage(
                 )
             }
 
+            Group(colors = pageColors) {
+                CouiSettingRow(
+                    iconRes = Res.drawable.ic_settings_about,
+                    title = stringResource(Res.string.settings_about),
+                    first = true,
+                    last = true,
+                    onClick = onOpenAbout,
+                )
+            }
             Spacer(Modifier.height(8.dp))
         }
     }

@@ -2,9 +2,8 @@ package com.github.avbox.osc.ui.player
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.onClick
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import com.github.avbox.osc.ui.components.selectionProgress
 import com.github.avbox.osc.ui.components.ControlIconTransition
 import androidx.compose.foundation.shape.CircleShape
@@ -58,7 +57,6 @@ import com.github.avbox.osc.ui.components.motionFastSpatialSpec
 import com.github.avbox.osc.ui.components.mouseDragScroll
 import com.github.avbox.osc.ui.platform.ParseListSource
 import com.github.avbox.osc.ui.platform.screenOrientationLandscape
-import com.github.avbox.osc.ui.theme.LocalThemeAccent
 import com.github.avbox.osc.player.state.PlayerUiState
 import com.github.avbox.osc.util.PlayerTime.stringForTime
 import com.github.avbox.shared.ui.resources.*
@@ -67,6 +65,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val SEEK_MAX = 1000
 
+const val PLAYER_SEEK_BAR_TAG = "playerSeekBar"
 
 private val PreviewPlayPauseBox = 40.dp
 
@@ -93,6 +92,9 @@ fun PlayerBottomBar(
     Column(
         modifier
             .fillMaxWidth()
+            .pointerInput(Unit) {
+                awaitEachGesture { awaitFirstDown().consume() }
+            }
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
@@ -299,7 +301,7 @@ private fun PlayerTransportRow(
     modifier: Modifier = Modifier,
 ) {
     val gap = playerDim(PlayerDims.VS_12)
-    val preferred = playerDim(PlayerDims.VS_70)
+    val preferred = playerDim(PlayerDims.VS_70).coerceAtLeast(48.dp)
     BoxWithConstraints(modifier) {
         val box = minOf(preferred, (maxWidth - gap * (TRANSPORT_COUNT - 1)) / TRANSPORT_COUNT)
             .coerceAtLeast(1.dp)
@@ -315,7 +317,6 @@ private fun PlayerTransportRow(
                 box = box,
                 iconSize = sideIcon,
                 testTag = TRANSPORT_PLAY_PAUSE_TAG,
-                tint = LocalThemeAccent.current?.color,
                 onClick = actions::onPlayPauseClicked,
             )
             TransportButton(
@@ -349,14 +350,7 @@ private fun TransportButton(
     Box(
         modifier = Modifier.size(box)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .semantics {
-                this.contentDescription = contentDescription
-                role = Role.Button
-                this.onClick {
-                    onClick()
-                    true
-                }
-            }
+            .semantics { this.contentDescription = contentDescription }
             .playerPressEffect(onTap = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -365,7 +359,7 @@ private fun TransportButton(
                 painter = painterResource(current),
                 contentDescription = null,
                 colorFilter = tint?.let { ColorFilter.tint(it) },
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize).testTag(PLAYER_BUTTON_ICON_TAG),
             )
         }
     }
@@ -422,7 +416,7 @@ private fun PreviewPlayPauseButton(state: PlayerUiState, actions: PlayerActions)
         contentDescription = stringResource(if (playing) Res.string.common_pause else Res.string.common_play),
         box = PreviewPlayPauseBox,
         iconSize = 22.dp,
-        tint = LocalThemeAccent.current?.color ?: Color.White.copy(alpha = 0.9f),
+        tint = Color.White.copy(alpha = 0.9f),
         onClick = actions::onPlayPauseClicked,
     )
 }
@@ -448,8 +442,9 @@ private fun PlayerSeekRow(
     ).value
     val thumbRadiusPx = with(density) { thumbRadiusDp.dp.toPx() }
 
-    var seekModifier = modifier
+    val seekModifier = modifier
         .height(playerDim(PlayerDims.VS_30))
+        .testTag(PLAYER_SEEK_BAR_TAG)
         .pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {

@@ -7,8 +7,13 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import kotlinx.coroutines.flow.Flow
 
+data class HistoryOwner(val cid: String?, val sourceKey: String?, val vodId: String?)
+
 @Dao
 interface VodRecordDao {
+    @Query("SELECT DISTINCT cid, sourceKey, vodId FROM vodRecord")
+    suspend fun getOwners(): List<HistoryOwner>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(record: VodRecord): Long
 

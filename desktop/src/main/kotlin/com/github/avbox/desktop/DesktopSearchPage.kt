@@ -48,12 +48,7 @@ internal fun DesktopSearchPage(
     onLongPressCard: (Movie.Video) -> Unit,
     onOpenAll: (String, String) -> Unit,
 ) {
-    LaunchedEffect(search) {
-        search.start()
-        if (!initialQuery.isNullOrEmpty() && search.results.isEmpty() && !search.running) {
-            search.search(initialQuery)
-        }
-    }
+    LaunchedEffect(search) { search.start(initialQuery) }
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
 

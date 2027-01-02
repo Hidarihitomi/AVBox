@@ -15,11 +15,13 @@ sealed interface PlaybackCommand {
 
 data class DetailPlaybackFacts(
     val landscape: Boolean,
+    val returnToPortrait: Boolean = false,
 )
 
 object DetailPlaybackCommands {
 
-    fun exitFullScreenState(facts: DetailPlaybackFacts): Pair<Boolean, Boolean> = false to facts.landscape
+    fun exitFullScreenState(facts: DetailPlaybackFacts): Pair<Boolean, Boolean> =
+        false to (facts.landscape && facts.returnToPortrait)
 }
 
 object DetailFullScreenFrame {

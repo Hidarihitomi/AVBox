@@ -82,7 +82,11 @@ fun DesktopApp(
     val sheetBackDispatcher = LocalPlatformBackDispatcher.current
     CompositionLocalProvider(LocalSheetSlideFromEnd provides true, LocalSheetHost provides sheetHost) {
         AVBoxTheme {
-            val navigator = remember { DesktopNavigator(DesktopRoute.Home) }
+            val scope = rememberCoroutineScope()
+            val navigator = remember(scope) {
+                DesktopNavigator(DesktopRoute.Home) { DesktopSearchController(SourceQueries.create(), scope) }
+            }
+            DisposableEffect(navigator) { onDispose { navigator.close() } }
             val current = navigator.current
             SideEffect {
                 val detail = current is DesktopRoute.Detail
@@ -90,14 +94,12 @@ fun DesktopApp(
                 if (!detail) onTitleBarLightContentChange(null)
             }
             val pagerState = rememberPagerState(pageCount = { DesktopTab.entries.size })
-            val scope = rememberCoroutineScope()
             val queries = remember { SourceQueries.create() }
             val home = remember(queries) { DesktopHomeController(queries, scope) }
             val library = remember(scope) { DesktopLibraryController(scope) }
-            val search = remember(queries, scope) { DesktopSearchController(queries, scope) }
             val folder = remember(queries, scope) { DesktopFolderController(queries, scope) }
-            val controllers = remember(queries, home, library, search, folder) {
-                DesktopAppControllers(queries, home, library, search, folder)
+            val controllers = remember(queries, home, library, folder) {
+                DesktopAppControllers(queries, home, library, folder)
             }
             var tipMessage by remember { mutableStateOf<String?>(null) }
             var showSourceSheet by remember { mutableStateOf(false) }
@@ -138,10 +140,7 @@ fun DesktopApp(
                         }
                     }
 
-                    is DesktopCardTarget.Search -> {
-                        search.reset()
-                        navigator.push(DesktopRoute.Search(target.title))
-                    }
+                    is DesktopCardTarget.Search -> navigator.push(DesktopRoute.Search(target.title))
 
                     is DesktopCardTarget.Detail -> {
                         navigator.push(DesktopRoute.Detail(target.video.id.orEmpty(), target.video.sourceKey))
@@ -172,15 +171,9 @@ fun DesktopApp(
                 if (webRequest != null) {
                     closeWeb()
                 } else {
-                    when (val leaving = navigator.current) {
-                        is DesktopRoute.Search -> search.reset()
-
-                        is DesktopRoute.Detail -> {
-                            DesktopCrashLog.trace("detail back stop player")
-                            DesktopPlayer.stop()
-                        }
-
-                        else -> Unit
+                    if (navigator.current is DesktopRoute.Detail) {
+                        DesktopCrashLog.trace("detail back stop player")
+                        DesktopPlayer.stop()
                     }
                     navigator.pop()
                 }
@@ -294,9 +287,10 @@ fun DesktopApp(
             DisposableEffect(Unit) {
                 val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
                 val dispatcher = KeyEventDispatcher { event ->
-                    if (event.id != KeyEvent.KEY_PRESSED) {
+                    val subtitleOpen = DesktopPlayer.isSubtitlePanelOpen()
+                    if (!event.isPlayerKeyPress(subtitleOpen)) {
                         false
-                    } else if (event.keyCode == KeyEvent.VK_ESCAPE && DesktopPlayer.isSubtitlePanelOpen()) {
+                    } else if (subtitleOpen && event.keyCode == KeyEvent.VK_ESCAPE) {
                         DesktopPlayer.closeSubtitlePanel()
                         true
                     } else if (DesktopPlayer.isFullscreen()) {
@@ -433,10 +427,7 @@ fun DesktopApp(
                 )
                 VodCardMenu(
                     state = cardMenu,
-                    onSearchSimilar = { title ->
-                        search.reset()
-                        navigator.push(DesktopRoute.Search(title))
-                    },
+                    onSearchSimilar = { title -> navigator.push(DesktopRoute.Search(title)) },
                 )
                 tipMessage?.let { message ->
                     DesktopTip(

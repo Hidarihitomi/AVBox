@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.github.avbox.osc.player.engine.iso
 
 import androidx.media3.common.C

@@ -224,8 +224,7 @@ internal fun DetailContent(
 
     if (followScheduleOpen) {
         FollowReminderSheet(
-            initialDays = state.followUpdateDays?.let { FollowDays.decode(it) }?.takeIf { it.isNotEmpty() }
-                ?: setOf(0),
+            initialDays = FollowDays.decode(state.followUpdateDays).ifEmpty { setOf(FollowDays.todayIndex()) },
             initialHour = state.followUpdateHour,
             initialMinute = state.followUpdateMinute,
             onDismissRequest = { followScheduleOpen = false },

@@ -19,7 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import com.github.avbox.osc.ui.components.platformCombinedClickable
 import com.github.avbox.osc.ui.components.AVBoxAlertDialog
 import com.github.avbox.osc.ui.components.LocalSheetDismiss
 import com.github.avbox.osc.ui.components.LocalSheetDismissThen
@@ -28,6 +33,21 @@ import com.github.avbox.shared.ui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun Modifier.recordCardClickable(
+    editMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+): Modifier {
+    val clickable = platformCombinedClickable(
+        role = if (editMode) Role.Checkbox else Role.Button,
+        onClick = onClick,
+        onLongClick = onLongClick,
+    )
+    return if (editMode) clickable.semantics { toggleableState = ToggleableState(selected) } else clickable
+}
 
 @Composable
 fun SelectCircle(

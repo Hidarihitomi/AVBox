@@ -11,8 +11,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 object PlaybackProgress {
 
@@ -37,10 +35,6 @@ object PlaybackProgress {
     private var advancedMs = 0
 
     private var watchedToken = ""
-
-    private val writer: ExecutorService by lazy {
-        Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "playback-progress") }
-    }
 
     private val percentsFlow: MutableStateFlow<Map<String, Int>> by lazy {
         MutableStateFlow(percentSnapshot())
@@ -77,7 +71,7 @@ object PlaybackProgress {
         lastKey = id
         lastSavedAt = now
         lastSavedPercent = percent
-        writer.execute { write(id, percent, durationMs, now) }
+        WatchProgressStore.enqueue { write(id, percent, durationMs, now) }
     }
 
     fun flush(vod: VodInfo?, positionMs: Int, durationMs: Int): Boolean {
@@ -194,7 +188,7 @@ object PlaybackProgress {
     }
 
     fun retain(owners: Set<String>) {
-        writer.execute { retainNow(owners) }
+        WatchProgressStore.enqueue { retainNow(owners) }
     }
 
     @Synchronized
@@ -211,6 +205,17 @@ object PlaybackProgress {
 
     @Synchronized
     fun forget(id: String): Boolean = remove(id)
+
+    @Synchronized
+    internal fun forgetOwners(owners: Set<String>) {
+        if (lastKey in owners) {
+            lastKey = ""
+            lastSavedPercent = -1
+        }
+        val map = read()
+        if (map.keys.removeAll(owners)) KV.put(KEY, map)
+        refreshPercents()
+    }
 
     @Synchronized
     fun forgetAll() {

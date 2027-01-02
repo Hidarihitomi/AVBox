@@ -19,6 +19,24 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import javax.swing.SwingUtilities
 
+internal fun KeyEvent.isPlayerKeyPress(subtitleOpen: Boolean): Boolean =
+    id == KeyEvent.KEY_PRESSED && (!subtitleOpen || keyCode == KeyEvent.VK_ESCAPE)
+
+internal class PipFocusGuard {
+
+    @Volatile
+    private var gainedAt: Long? = null
+
+    fun gained(nowMs: Long) {
+        gainedAt = nowMs
+    }
+
+    fun wasJustActivated(nowMs: Long): Boolean {
+        val at = gainedAt ?: return false
+        return nowMs - at in 0L..600L
+    }
+}
+
 internal class DesktopPipWindow(
     private val ui: DesktopPlayerUi,
     private val actions: Actions,
@@ -52,8 +70,7 @@ internal class DesktopPipWindow(
         fun wasJustActivated(): Boolean = false
     }
 
-    @Volatile
-    private var focusGainedAt = 0L
+    private val focusGuard = PipFocusGuard()
 
     private var window: ComposeWindow? = null
 
@@ -76,7 +93,7 @@ internal class DesktopPipWindow(
     fun isShowing(): Boolean = window?.isVisible == true || overlaySuspended
 
     fun wasJustActivated(nowMs: Long = System.currentTimeMillis()): Boolean =
-        nowMs - focusGainedAt in 1..TAP_AFTER_FOCUS_MS
+        focusGuard.wasJustActivated(nowMs)
 
     fun videoHwnd(): com.sun.jna.Pointer? = videoWindow.hwnd()
 
@@ -225,14 +242,14 @@ internal class DesktopPipWindow(
         if (DesktopPlayer.directVideoEnabled) applyTransparency(pip)
         val bounds = initialBounds()
         pip.bounds = bounds
-        pip.addWindowListener(object : WindowAdapter() {
+        val listener = object : WindowAdapter() {
             override fun windowClosing(event: WindowEvent) {
                 DesktopCrashLog.note("pip windowClosing")
                 actions.onClose()
             }
 
             override fun windowGainedFocus(event: WindowEvent) {
-                focusGainedAt = System.currentTimeMillis()
+                focusGuard.gained(System.currentTimeMillis())
                 DesktopCrashLog.trace("pip focus gained")
             }
 
@@ -247,7 +264,9 @@ internal class DesktopPipWindow(
             override fun windowDeiconified(event: WindowEvent) {
                 ui.windowMinimized = false
             }
-        })
+        }
+        pip.addWindowListener(listener)
+        pip.addWindowFocusListener(listener)
         return pip
     }
 
@@ -371,7 +390,7 @@ internal class DesktopPipWindow(
 
     private fun installKeyboard(pip: ComposeWindow) {
         val dispatcher = KeyEventDispatcher { event ->
-            if (event.id != KeyEvent.KEY_PRESSED) {
+            if (!event.isPlayerKeyPress(ui.subtitlePanel.visible)) {
                 false
             } else if (KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow !== pip) {
                 false
@@ -434,8 +453,6 @@ internal class DesktopPipWindow(
         private const val MARGIN = 24
 
         private const val TOP_OFFSET_DP = 90.0
-
-        private const val TAP_AFTER_FOCUS_MS = 600L
 
         private const val CORNER_DP = 16.0
 

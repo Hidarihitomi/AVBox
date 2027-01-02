@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,16 +130,18 @@ private fun RowScope.PlayerActionIconButton(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val slot = if (expand) Modifier.weight(1f).wrapContentWidth() else Modifier
     Box(
-        if (expand) Modifier.weight(1f).height(box) else Modifier.size(box),
+        modifier = slot
+            .size(box.coerceAtLeast(48.dp))
+            .semantics { this.contentDescription = contentDescription }
+            .playerPressEffect(onTap = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(iconRes),
-            contentDescription = contentDescription,
-            modifier = Modifier
-                .size(iconSize)
-                .playerPressEffect(onTap = onClick, onLongClick = onLongClick),
+            contentDescription = null,
+            modifier = Modifier.size(iconSize).testTag(PLAYER_BUTTON_ICON_TAG),
         )
     }
 }
@@ -208,7 +213,8 @@ fun PlayerTopBar(state: PlayerUiState, actions: PlayerActions, showCast: Boolean
                             back(actions::onBackClicked, Modifier.testTag(TOP_BAR_BACK_TAG), true)
                         } else {
                             Box(
-                                Modifier.size(playerDim(PlayerDims.VS_50))
+                                Modifier.size(playerDim(PlayerDims.VS_50).coerceAtLeast(48.dp))
+                                    .testTag(TOP_BAR_BACK_TAG)
                                     .playerPressEffect(onTap = actions::onBackClicked),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -216,7 +222,7 @@ fun PlayerTopBar(state: PlayerUiState, actions: PlayerActions, showCast: Boolean
                                     painter = painterResource(Res.drawable.ic_arrow_left),
                                     contentDescription = stringResource(Res.string.common_back),
                                     tint = Color.White,
-                                    modifier = Modifier.size(playerDim(PlayerDims.VS_24)).testTag(TOP_BAR_BACK_TAG),
+                                    modifier = Modifier.size(playerDim(PlayerDims.VS_24)),
                                 )
                             }
                         }

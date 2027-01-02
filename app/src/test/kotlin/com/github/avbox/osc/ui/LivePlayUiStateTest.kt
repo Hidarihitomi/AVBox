@@ -21,6 +21,30 @@ class LivePlayUiStateTest {
     }
 
     @Test
+    fun exitInFreeLandscapeImmediatelyRestoresList() {
+        val vm = LivePlayViewModel()
+        vm.setLandscapeNow(true)
+        vm.setFullscreen(true)
+        vm.setFullscreen(false, awaitingRotation = true)
+        assertTrue(vm.state.value.frame.isFullBox)
+        vm.setFullscreen(false)
+        assertFalse(vm.state.value.frame.rotating)
+        assertFalse(vm.state.value.frame.isFullBox)
+    }
+
+    @Test
+    fun returnToLiveReleasesSelectedEpisodeWithoutDroppingChannel() {
+        val vm = LivePlayViewModel()
+        vm.updateEpg { it.copy(channelName = "A", lookBackIndex = 3, canCatchup = true) }
+        vm.updateTimeshift { LiveTimeshiftUi(120, 1000, isShiyi = true, isBackState = true) }
+        vm.finishCatchup()
+        assertEquals(-1, vm.state.value.epg.lookBackIndex)
+        assertEquals("A", vm.state.value.epg.channelName)
+        assertTrue(vm.state.value.epg.canCatchup)
+        assertEquals(LiveTimeshiftUi(), vm.state.value.timeshift)
+    }
+
+    @Test
     fun frameUpdates_keepOtherSlices() {
         val vm = LivePlayViewModel()
         vm.updateFrame { it.copy(pageState = PageState.READY, fullScreen = true) }

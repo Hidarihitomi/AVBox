@@ -75,7 +75,7 @@ data class RecordsUiState(
     val collectItems: List<CollectRowModel> = emptyList(),
     val collectLoading: Boolean = true,
     val collectPlacementAnim: Boolean = false,
-    val collectUnavailable: Set<String> = emptySet(),
+    val collectUnavailable: Set<Int> = emptySet(),
     val collectColumns: Int = 3,
     val collectEdit: Boolean = false,
     val collectSelected: Set<Int> = emptySet(),
@@ -113,7 +113,9 @@ fun RecordsPage(
     val spatialSpec = motionSpatialSpec<Float>()
     val slideSpec = motionSpatialSpec<IntOffset>()
 
-    var mode by rememberSaveable { mutableStateOf(RecordsMode.History) }
+    var mode by rememberSaveable {
+        mutableStateOf(if (state.collectEdit) RecordsMode.Collect else RecordsMode.History)
+    }
     var dialog by remember { mutableStateOf<RecordsDialog?>(null) }
 
     val historyListState = rememberLazyGridState()
@@ -156,17 +158,12 @@ fun RecordsPage(
 
     PlatformBackHandler(enabled = editing) { actions.exitEdit() }
 
-    LaunchedEffect(mode) {
-        actions.exitEdit()
-        dialog = null
+    LaunchedEffect(state.historyLoading, state.historyItems) {
+        if (!state.historyLoading) actions.pruneHistorySelection(state.historyItems.map { historyKey(it) }.toSet())
     }
 
-    LaunchedEffect(state.historyItems) {
-        actions.pruneHistorySelection(state.historyItems.map { historyKey(it) }.toSet())
-    }
-
-    LaunchedEffect(state.collectItems) {
-        actions.pruneCollectSelection(state.collectItems.map { it.id }.toSet())
+    LaunchedEffect(state.collectLoading, state.collectItems) {
+        if (!state.collectLoading) actions.pruneCollectSelection(state.collectItems.map { it.id }.toSet())
     }
 
     var historyScrollPending by remember { mutableStateOf(false) }
@@ -268,7 +265,13 @@ fun RecordsPage(
                     ),
                 ),
                 selectedValue = mode,
-                onOptionSelected = { mode = it },
+                onOptionSelected = { next ->
+                    if (mode != next) {
+                        actions.exitEdit()
+                        dialog = null
+                        mode = next
+                    }
+                },
                 style = SegmentStyle.Track,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 pressMorph = true,
@@ -325,7 +328,7 @@ fun RecordsPage(
                                 items = state.collectItems,
                                 loading = state.collectLoading,
                                 placementAnim = state.collectPlacementAnim,
-                                unavailableKeys = state.collectUnavailable,
+                                unavailableIds = state.collectUnavailable,
                                 columns = state.collectColumns,
                                 listState = collectListState,
                                 editMode = state.collectEdit,

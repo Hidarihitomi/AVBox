@@ -1,15 +1,11 @@
 package com.github.avbox.osc.net
 
-import com.github.avbox.osc.api.SearchSourcesState
 import com.github.avbox.osc.bean.SourceBean
 
 object SearchHelper {
 
     @JvmStatic
     var liveSourcesProvider: (() -> List<SourceBean>?)? = null
-
-    @JvmStatic
-    fun getSourcesForSearch(): Set<String> = SearchSourcesState.state.value.pickedKeys
 
     @JvmStatic
     fun isSelectionStale(checked: HashMap<String, String>?): Boolean {

@@ -83,6 +83,60 @@ class HistoryRepositoryLimitTest {
         assertEquals(140, dao.rows.size)
     }
 
+    @Test
+    fun clearSubscriptionIncludesHiddenAndMergedOwnersAndPreservesSharedKeys() = runBlocking {
+        val rows = (0..40).map { record("Title $it", it) }.toMutableList()
+        rows += record("Title 0", 41)
+        rows += record(null, 42).apply { dataJson = null }
+        rows += record("Other", 0).apply { cid = "other" }
+        rows += record("Legacy", 1).apply { cid = null }
+        rows += record("Other", 2).apply { cid = "other"; sourceKey = " source-2 " }
+        val dao = object : VodRecordDao by ReadOnlyDao(rows) {
+            override suspend fun deleteAll(cid: String?) {
+                rows.removeAll { it.cid == cid }
+            }
+        }
+        val repository = RoomHistoryRepository { dao }
+        SearchSettingsStore.setHistoryMerge(true)
+        assertEquals(30, repository.observeVodRecords("subscription", 30).first().size)
+        val cid = CurrentSubscription.cid()
+        val shared = VodInfo(sourceKey = "source-0", id = "0", name = "Shared", playNote = "Episode 1")
+        MergedWatchState.save("other", "source-0|0", shared, 40_000L)
+        val otherKeys = KV.keys("merged_watch_")
+        assertEquals(1, otherKeys.size)
+        MergedWatchState.save(cid, "source-0|0", shared, 60_000L)
+        assertEquals(2, KV.keys("merged_watch_").size)
+        KV.put(KVKeys.API_URL, "other")
+        repository.deleteVodRecordAll(cid) { removed ->
+            assertEquals((2..42).map { "source-$it|$it" }.toSet(), removed.owners)
+            val tracks = removed.unreferencedKeys { source, id -> "${source?.trim()}@$id" }
+            assertEquals((3..42).map { "source-$it@$it" }.toSet(), tracks)
+        }
+        assertEquals(otherKeys, KV.keys("merged_watch_"))
+        assertEquals(0, dao.getCount("subscription"))
+        assertEquals(2, dao.getCount("other"))
+        assertEquals(1, dao.getCount(null))
+    }
+
+    @Test
+    fun deletingMergedSelectionRetainsOwnersUntilLastSubscriptionIsRemoved() = runBlocking {
+        val rows = mutableListOf(
+            record("Show", 1), record("Show", 2), record("Other", 3),
+            record("Show", 1).apply { cid = "other" },
+        )
+        val dao = object : VodRecordDao by ReadOnlyDao(rows) {
+            override suspend fun delete(record: VodRecord): Int = if (rows.remove(record)) 1 else 0
+        }
+        val repository = RoomHistoryRepository { dao }
+        SearchSettingsStore.setHistoryMerge(true)
+        val selected = repository.observeVodRecords("subscription", 1).first()
+        repository.deleteVodRecords("subscription", selected) { assertEquals(setOf("source-2|2"), it.owners) }
+        assertEquals(listOf("Other"), repository.observeVodRecords("subscription", 30).first().map { it.name })
+        assertEquals(1, dao.getCount("other"))
+        repository.deleteVodRecords("other", selected) { assertEquals(setOf("source-1|1"), it.owners) }
+        assertEquals(0, dao.getCount("other"))
+    }
+
     private fun record(title: String?, index: Int): VodRecord = VodRecord().apply {
         id = index
         cid = "subscription"
@@ -94,6 +148,8 @@ class HistoryRepositoryLimitTest {
 
     private class ReadOnlyDao(val rows: List<VodRecord>) : VodRecordDao {
         var lastReadLimit: Int? = null
+
+        override suspend fun getOwners() = rows.map { HistoryOwner(it.cid, it.sourceKey, it.vodId) }.distinct()
 
         override fun observeAll(cid: String?): Flow<List<VodRecord>> = flowOf(rows.filter { it.cid == cid })
 

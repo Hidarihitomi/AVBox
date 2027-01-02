@@ -13,7 +13,6 @@ import com.github.avbox.osc.ui.CouiChoiceChip
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.bean.MovieSort
 import com.itos.coui.theme.CouiTheme
@@ -25,7 +24,7 @@ internal actual fun HomeCategoryTabs(
     onSelect: (String) -> Unit,
     modifier: Modifier,
 ) {
-    val labelColor = if (CouiTheme.isDark) Color.White else Color.Black
+    val labelColor = CouiTheme.colorScheme.onSurface
     val state = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
     LaunchedEffect(selectedIndex, sorts.size) {
         val layout = snapshotFlow { state.layoutInfo }.first {

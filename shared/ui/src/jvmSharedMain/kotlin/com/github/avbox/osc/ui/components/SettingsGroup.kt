@@ -28,7 +28,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import com.github.avbox.osc.ui.theme.LocalThemeAccent
+import com.github.avbox.osc.ui.theme.controlAccent
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import com.github.avbox.osc.ui.platform.cookieCornerShape
@@ -259,17 +259,15 @@ fun SettingsSwitch(
         platformSwitch(checked, onCheckedChange, modifier, enabled)
         return
     }
+    val accent = controlAccent()
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedTrackColor = LocalThemeAccent.current?.color ?: MaterialTheme.colorScheme.primary,
-            checkedThumbColor = androidx.compose.ui.graphics.Color.White,
-            uncheckedTrackColor = androidx.compose.ui.graphics.Color(0xFF3A3A3A),
-            uncheckedThumbColor = androidx.compose.ui.graphics.Color.White,
-            uncheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+            checkedTrackColor = accent.color,
+            checkedThumbColor = accent.contentColor,
         ),
     )
 }

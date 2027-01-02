@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.github.avbox.osc.player.engine
 
 import android.content.Context
@@ -87,7 +89,7 @@ internal class EngineTrackSelection(private val host: Host) {
                         else -> getName(fmt)
                     }
                     val bean = TrackInfoBean()
-                    bean.language = language
+                    bean.language = language?.fingerprint.orEmpty()
                     bean.name = buildDisplayName(
                         if (type == C.TRACK_TYPE_AUDIO) str(R.string.player_menu_audio_track)
                         else if (type == C.TRACK_TYPE_VIDEO) str(R.string.player_menu_video_track)
@@ -95,7 +97,7 @@ internal class EngineTrackSelection(private val host: Host) {
                         if (type == C.TRACK_TYPE_AUDIO) data.audio.size + 1
                         else if (type == C.TRACK_TYPE_VIDEO) data.video.size + 1
                         else data.subtitle.size + 1,
-                        language,
+                        language?.let { str(it.label) },
                         detail,
                     )
                     bean.renderId = rendererIndex
@@ -243,12 +245,12 @@ internal class EngineTrackSelection(private val host: Host) {
         if (fmt == null) return ""
         val codec = firstNonEmpty(fmt.codecs, mimeSubtype(fmt))
         if (trackType == C.TRACK_TYPE_AUDIO) {
-            return TrackMemory.audioFingerprint(getLanguage(fmt), codec, fmt.channelCount)
+            return TrackMemory.audioFingerprint(getLanguage(fmt)?.fingerprint, codec, fmt.channelCount)
         }
         if (trackType == C.TRACK_TYPE_VIDEO) {
             return TrackMemory.videoFingerprint(codec, fmt.width, fmt.height)
         }
-        return TrackMemory.textFingerprint(getLanguage(fmt), fmt.id, fmt.label, codec)
+        return TrackMemory.textFingerprint(getLanguage(fmt)?.fingerprint, fmt.id, fmt.label, codec)
     }
 
     private fun mimeSubtype(fmt: Format?): String {
@@ -285,7 +287,7 @@ internal class EngineTrackSelection(private val host: Host) {
         defaultSubtitleTrackSelected = true
         var target = subtitles[0]
         for (subtitle in subtitles) {
-            if ("国语" == subtitle.language) { // i18n: keep
+            if (subtitle.language == TrackLanguage.Mandarin.fingerprint) {
                 target = subtitle
                 break
             }
@@ -355,43 +357,8 @@ internal class EngineTrackSelection(private val host: Host) {
         return a == b
     }
 
-    private fun getLanguage(fmt: Format): String {
-        val language = matchLanguage(fmt.language)
-        if (language.isNotEmpty()) {
-            return language
-        }
-        return matchLanguage(
-            (fmt.label ?: "") + " " + (fmt.id ?: "") + " " + (fmt.codecs ?: ""),
-        )
-    }
-
-    private fun matchLanguage(text: String?): String {
-        if (text == null) return ""
-        val value = text.lowercase(Locale.getDefault())
-        LANG_MAP[value]?.let { return it }
-        if (value.contains("yue") || value.contains("cantonese") || value.contains("粤") || value.contains("广东")) {
-            return "粤语"
-        }
-        if (value.contains("zh") || value.contains("chi") || value.contains("zho") || value.contains("chs") ||
-            value.contains("cht") || value.contains("cmn") || value.contains("中") ||
-            value.contains("国语") || value.contains("普通话")
-        ) {
-            return "国语"
-        }
-        if (value.contains("en") || value.contains("eng") || value.contains("english") || value.contains("英")) {
-            return "英语"
-        }
-        if (value.contains("ja") || value.contains("jpn") || value.contains("japanese") || value.contains("日")) {
-            return "日语"
-        }
-        if (value.contains("ko") || value.contains("kor") || value.contains("korean") || value.contains("韩")) {
-            return "韩语"
-        }
-        if (value.contains("tha") || value.contains("thai") || value.contains("th")) {
-            return "泰语"
-        }
-        return ""
-    }
+    private fun getLanguage(fmt: Format): TrackLanguage? =
+        trackLanguage(fmt.language) ?: trackLanguage(listOfNotNull(fmt.label, fmt.id).joinToString(" "))
 
     private fun getName(fmt: Format): String {
         val channelLabel: String = if (fmt.channelCount <= 0) {
@@ -471,28 +438,33 @@ internal class EngineTrackSelection(private val host: Host) {
 
     private fun str(resId: Int, vararg args: Any?): String =
         LanguageManager.localized(host.appContext()).getString(resId, *args)
+}
 
-    companion object {
+internal enum class TrackLanguage(val fingerprint: String, val label: Int) {
+    Mandarin("国语", R.string.track_language_mandarin),
+    Cantonese("粤语", R.string.track_language_cantonese),
+    English("英语", R.string.track_language_english),
+    Japanese("日语", R.string.track_language_japanese),
+    Korean("韩语", R.string.track_language_korean),
+    Thai("泰语", R.string.track_language_thai),
+}
 
-        private val LANG_MAP = hashMapOf(
-            "zh" to "国语",
-            "zh-cn" to "国语",
-            "cmn" to "国语",
-            "chi" to "国语",
-            "zho" to "国语",
-            "chs" to "国语",
-            "yue" to "粤语",
-            "zh-hk" to "粤语",
-            "zh-yue" to "粤语",
-            "en" to "英语",
-            "en-us" to "英语",
-            "eng" to "英语",
-            "ja" to "日语",
-            "jpn" to "日语",
-            "ko" to "韩语",
-            "kor" to "韩语",
-            "th" to "泰语",
-            "tha" to "泰语",
-        )
+private val trackLanguageSeparator = Regex("[^a-z]+")
+
+internal fun trackLanguage(text: String?): TrackLanguage? {
+    val value = text?.trim()?.lowercase(Locale.ROOT)?.replace('_', '-') ?: return null
+    val words = value.split(trackLanguageSeparator)
+    return when {
+        "yue" in words || "cantonese" in words || value.startsWith("zh-hk") ||
+            "粤" in value || "粵" in value || "广东" in value || "廣東" in value -> TrackLanguage.Cantonese
+        words.any { it in mandarinCodes } || "中" in value || "国语" in value || "國語" in value ||
+            "普通话" in value || "普通話" in value -> TrackLanguage.Mandarin
+        "en" in words || "eng" in words || "english" in words || "英" in value -> TrackLanguage.English
+        "ja" in words || "jpn" in words || "japanese" in words || "日" in value -> TrackLanguage.Japanese
+        "ko" in words || "kor" in words || "korean" in words || "韩" in value || "韓" in value -> TrackLanguage.Korean
+        "th" in words || "tha" in words || "thai" in words || "泰语" in value || "泰語" in value -> TrackLanguage.Thai
+        else -> null
     }
 }
+
+private val mandarinCodes = setOf("zh", "chi", "zho", "chs", "cht", "cmn", "mandarin", "chinese")

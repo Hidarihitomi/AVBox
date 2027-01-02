@@ -17,7 +17,7 @@ import com.github.avbox.osc.data.EpisodeTotals
 import com.github.avbox.osc.data.HistoryWriter
 import com.github.avbox.osc.util.FollowDays
 import kotlinx.coroutines.CancellationException
-import com.github.avbox.osc.net.SearchHelper
+import com.github.avbox.osc.api.SearchSourcesState
 import com.github.avbox.osc.player.core.PlayState
 import com.github.avbox.osc.player.PlaybackService
 import com.github.avbox.osc.player.PlaybackSession
@@ -67,7 +67,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.github.avbox.osc.ui.components.toVodInfo
 
-internal data class DetailSchedule(val days: Set<Int> = setOf(0), val hour: Int = 21, val minute: Int = 0)
+internal data class DetailSchedule(
+    val days: Set<Int> = setOf(FollowDays.todayIndex()),
+    val hour: Int = 21,
+    val minute: Int = 0,
+)
 
 internal data class DetailFollowState(
     val saved: DetailSchedule? = null,
@@ -119,10 +123,13 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     val enteringFullscreen = _enteringFullscreen.asStateFlow()
     private val _exitingFullscreen = MutableStateFlow(false)
     val exitingFullscreen = _exitingFullscreen.asStateFlow()
+    private var playSequence = 0
     private val _playSignal = MutableStateFlow(0)
     val playSignal = _playSignal.asStateFlow()
     private val _collected = MutableStateFlow(false)
     val collected = _collected.asStateFlow()
+    private var collectRead: Job? = null
+    private var collectWrite: Job? = null
     private val _follow = MutableStateFlow(DetailFollowState())
     internal val follow = _follow.asStateFlow()
     private var followRead: Job? = null
@@ -251,6 +258,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         val firstsourceKey: String,
         val vodName: String,
         val vodPicture: String,
+        val collected: Boolean,
         val wasPlaying: Boolean,
     )
 
@@ -266,7 +274,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             }
         }
         viewModelScope.launch {
-            sourceViewModel.searchResult.flow.collect { onSearchResult(it) }
+            searchCaller.searchResult.flow.collect { onSearchResult(it) }
         }
         observeUiEvents()
         observeEngineState()
@@ -362,6 +370,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
 
     private fun cancelInFlightContent() {
         searchJob?.cancel()
+        searchCaller.cancelSearch()
         searchJob = null
         pendingSearchDone.values.forEach { it.complete(Unit) }
         pendingSearchDone.clear()
@@ -370,6 +379,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     }
 
     private fun resetContentState() {
+        _playSignal.value = 0
         publishVodInfo(null)
         switchSnapshot = null
         firstsourceKey = ""
@@ -417,6 +427,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     fun collapseInline(): Boolean {
         if (_playMode.value != DetailPlayMode.Inline) return false
         Thunder.cancelPendingParse()
+        _playSignal.value = 0
         _playMode.value = DetailPlayMode.Detail
         _fullscreenOrigin.value = DetailPlayMode.Detail
         _rotating.value = false
@@ -424,6 +435,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     }
 
     fun resetPlayMode() {
+        _playSignal.value = 0
         _playMode.value = DetailPlayMode.Detail
         _fullscreenOrigin.value = DetailPlayMode.Detail
         _fullScreen.value = false
@@ -486,7 +498,9 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             plan.targetMode == DetailPlayMode.Fullscreen && current != DetailPlayMode.Fullscreen -> enterFullscreen()
             plan.targetMode == DetailPlayMode.Inline && current == DetailPlayMode.Detail -> _playMode.value = DetailPlayMode.Inline
         }
-        if (plan.startPlayback) _playSignal.value += 1
+        if (plan.startPlayback && _playMode.value != DetailPlayMode.Detail) {
+            _playSignal.value = ++playSequence
+        }
     }
 
     private fun enterFullscreen() {
@@ -585,15 +599,24 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     private fun nextDetailRequestToken(): Int = ++detailRequestToken
 
     private fun refreshCollectState(key: String, vid: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        // A → B → A can have two reads for A; only the newest may update the button.
+        collectRead?.cancel()
+        val repository = AppGraph.collectRepository
+        val cid = repository.currentCid()
+        val pendingWrite = collectWrite
+        collectRead = viewModelScope.launch(Dispatchers.IO) {
+            pendingWrite?.join()
             val isCollected = try {
-                AppGraph.collectRepository.isVodCollect(key, vid)
+                if (repository.currentCid() != cid) return@launch
+                repository.isVodCollect(key, vid)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (th: Throwable) {
                 AppLog.e("DetailViewModel", "collect state read failed: " + th, th)
                 return@launch
             }
             withContext(Dispatchers.Main) {
-                if (sourceKey != key || vodId != vid) return@withContext
+                if (!isActive || sourceKey != key || vodId != vid || repository.currentCid() != cid) return@withContext
                 _collected.value = isCollected
             }
         }
@@ -761,7 +784,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         searchToken = SEARCH_SEQ.incrementAndGet()
         val myToken = searchToken
         val tokenStr = "detail_$myToken"
-        val checked = SearchHelper.getSourcesForSearch()
+        val checked = SearchSourcesState.state.value.pickedKeys
         val home = ApiConfig.get().homeSourceBean()
         val sources = ApiConfig.get().getSourceBeanList()
             .filter { it.isSearchable() && it.isQuickSearch() && it.key in checked }
@@ -850,6 +873,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
                 firstsourceKey,
                 vodName,
                 vodPicture,
+                collected = _collected.value,
                 wasPlaying = _fullScreen.value,
             )
         }
@@ -864,6 +888,8 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         vodId = snapshot.vodId
         sourceKey = snapshot.sourceKey
         firstsourceKey = snapshot.firstsourceKey
+        _collected.value = snapshot.collected
+        refreshCollectState(sourceKey, vodId)
         publishVodInfo(snapshot.vodInfo)
         vodName = snapshot.vodName
         vodPicture = snapshot.vodPicture
@@ -1091,26 +1117,25 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     fun toggleCollect() {
         val info = vodInfo ?: return
         val key = sourceKey
-        if (_collected.value) {
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    AppGraph.collectRepository.deleteVodCollect(key, info)
-                } catch (th: Throwable) {
-                    AppLog.e("DetailViewModel", "collect delete failed: " + th, th)
-                }
+        if (info.id != vodId || (info.sourceKey ?: key) != key) return
+        collectRead?.cancel()
+        val repository = AppGraph.collectRepository
+        val cid = repository.currentCid()
+        val toCollect = !_collected.value
+        val previousWrite = collectWrite
+        collectWrite = viewModelScope.launch(Dispatchers.IO) {
+            previousWrite?.join()
+            try {
+                if (repository.currentCid() != cid) return@launch
+                if (toCollect) repository.insertVodCollect(key, info) else repository.deleteVodCollect(key, info)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (th: Throwable) {
+                AppLog.e("DetailViewModel", "collect toggle failed: " + th, th)
             }
-            _toastEvent.tryEmit(str(R.string.toast_removed_from_collect))
-        } else {
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    AppGraph.collectRepository.insertVodCollect(key, info)
-                } catch (th: Throwable) {
-                    AppLog.e("DetailViewModel", "collect insert failed: " + th, th)
-                }
-            }
-            _toastEvent.tryEmit(str(R.string.toast_added_to_collect))
         }
-        _collected.value = !_collected.value
+        _collected.value = toCollect
+        _toastEvent.tryEmit(str(if (toCollect) R.string.toast_added_to_collect else R.string.toast_removed_from_collect))
     }
 
     internal fun readFollow() {
@@ -1127,7 +1152,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
                 }
                 val saved = record?.let {
                     DetailSchedule(
-                        days = FollowDays.decode(it.updateDays).ifEmpty { setOf(0) },
+                        days = FollowDays.decode(it.updateDays).ifEmpty { setOf(FollowDays.todayIndex()) },
                         hour = it.updateHour.coerceIn(0, 23),
                         minute = it.updateMinute.coerceIn(0, 59),
                     )
@@ -1343,7 +1368,6 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
 
     private fun findMatchingEpisodeIndex(current: VodInfo.VodSeries?, target: List<VodInfo.VodSeries>?): Int {
         if (target.isNullOrEmpty()) return -1
-        if (target.size == 1) return 0
         if (current == null || current.name.isNullOrBlank()) return -1
         val currentEpisode = extractEpisodeNumber(current.name)
         var matched = -1

@@ -11,6 +11,8 @@ internal class DesktopSubtitlePanelState {
 
     var sheetOpen: Boolean by mutableStateOf(false)
 
+    val visible: Boolean get() = open || sheetOpen
+
     var sheetDismiss: (() -> Unit)? = null
 
     var word: String by mutableStateOf("")

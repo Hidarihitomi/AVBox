@@ -32,11 +32,18 @@ class CouiFollowTimeTest {
     private lateinit var save: String
     private var result: DetailSchedule? = null
 
+    private lateinit var initial: DetailSchedule
+    private lateinit var initialDay: String
+    private lateinit var dayLabel: String
+
     private fun show(saved: DetailSchedule? = null) {
-        var state by mutableStateOf(DetailFollowState(saved = saved, draft = saved ?: DetailSchedule(), open = true))
+        initial = saved ?: DetailSchedule()
+        var state by mutableStateOf(DetailFollowState(saved = saved, draft = initial, open = true))
         rule.setContent {
             CouiTheme(darkTheme = false, colorScheme = CouiPresets.Light) {
                 CouiWindowBackdropHost(overlay = {}) {
+                    initialDay = stringResource(com.github.avbox.osc.ui.components.WeekdayRes[initial.days.min()])
+                    dayLabel = stringResource(Res.string.follow_update_day)
                     hour = stringResource(Res.string.follow_hour)
                     minute = stringResource(Res.string.follow_minute)
                     save = stringResource(if (saved == null) Res.string.follow_add else Res.string.follow_save_changes)
@@ -66,7 +73,20 @@ class CouiFollowTimeTest {
         setWheel(hour, 8)
         rule.onNodeWithText("08:05").assertExists()
         rule.onNode(hasText(save) and hasClickAction()).performClick()
-        rule.runOnIdle { assertEquals(DetailSchedule(setOf(0), 8, 5), result) }
+        rule.runOnIdle { assertEquals(initial.copy(hour = 8, minute = 5), result) }
+    }
+
+    @Test
+    fun newScheduleShowsLocalWeekdayAndAllowsChangingItBeforeSaving() {
+        val before = java.time.LocalDate.now().dayOfWeek.value - 1
+        show()
+        val day = initial.days.single()
+        check(day == before || day == java.time.LocalDate.now().dayOfWeek.value - 1)
+        rule.onNodeWithText(initialDay).assertIsDisplayed().performClick()
+        val next = (day + 1) % 7
+        setWheel(dayLabel, next)
+        rule.onNode(hasText(save) and hasClickAction()).performClick()
+        rule.runOnIdle { assertEquals(DetailSchedule(setOf(next), 21, 0), result) }
     }
 
     @Test

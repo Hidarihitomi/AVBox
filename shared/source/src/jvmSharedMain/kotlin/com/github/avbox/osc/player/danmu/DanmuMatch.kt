@@ -4,26 +4,26 @@ import com.github.catvod.crawler.js.Trans
 import java.text.Normalizer
 
 internal object DanmuMatch {
-    private const val DIGITS = "一二三四五六七八九十百千零〇两"
-    private val units = Regex("[十百千]")
+    private const val DIGITS = "一二三四五六七八九十百千零〇两" // i18n: keep
+    private val units = Regex("[十百千]") // i18n: keep
     private val numberTag = Regex(
-        """第\s*([0-9$DIGITS]{1,7})\s*[集话話回期]|(?<![\d.])([0-9]{1,4})\s*[集话話回期]|(?<![a-z])(?:ep(?:isode)?|e)\s*[.#_-]?\s*(\d{1,4})(?!\d)""",
+        """第\s*([0-9$DIGITS]{1,7})\s*[集话話回期]|(?<![\d.])([0-9]{1,4})\s*[集话話回期]|(?<![a-z])(?:ep(?:isode)?|e)\s*[.#_-]?\s*(\d{1,4})(?!\d)""", // i18n: keep
         RegexOption.IGNORE_CASE,
     )
-    private val leadingNumber = Regex("""^(?:第\s*|#\s*)?(\d{1,4})(?=$|[\s._:、-])(?!\.\d)(?!\s*(?:季|部|年|[pPkK]|[MmGg][Bb]))""")
-    private val seasonTag = Regex("""第\s*([0-9$DIGITS]{1,6})\s*季|(?<![a-z])(?:season\s*|s)(\d{1,2})(?=ep?\d|[^a-z0-9]|$)""", RegexOption.IGNORE_CASE)
+    private val leadingNumber = Regex("""^(?:第\s*|#\s*)?(\d{1,4})(?=$|[\s._:、-])(?!\.\d)(?!\s*(?:季|部|年|[pPkK]|[MmGg][Bb]))""") // i18n: keep
+    private val seasonTag = Regex("""第\s*([0-9$DIGITS]{1,6})\s*季|(?<![a-z])(?:season\s*|s)(\d{1,2})(?=ep?\d|[^a-z0-9]|$)""", RegexOption.IGNORE_CASE) // i18n: keep
     private val yearTag = Regex("""[(\[【]\s*((?:19|20)\d{2})\s*[)\]】]""")
     private val quality = Regex("""(?<![a-z0-9])(?:[\[(【]\s*)?(?:(?:480|720|1080|2160)p|[48]k|uhd|hdr(?:10)?|蓝光|超清|高清)(?![a-z0-9])(?:\s*[)\]】])?""", RegexOption.IGNORE_CASE) // i18n: keep
     private val separators = Regex("""[\s\p{P}]+""")
-    private val special = Regex("""特别篇|特别集|番外|特典|花絮|预告|先导片|总集篇|幕后|彩蛋|加更|抢先看|(?<![a-z])(?:ova|oad|sp|special|pv|trailer)(?![a-z])""", RegexOption.IGNORE_CASE)
+    private val special = Regex("""特别篇|特别集|番外|特典|花絮|预告|先导片|总集篇|幕后|彩蛋|加更|抢先看|(?<![a-z])(?:ova|oad|sp|special|pv|trailer)(?![a-z])""", RegexOption.IGNORE_CASE) // i18n: keep
     private val fractional = Regex("""\d+\.\d+\s*[集话話回期]|(?:^|第|ep?\.?\s*)\d+\.\d+(?!\d|[a-z])""", RegexOption.IGNORE_CASE)
     private val range = Regex("""(?:^|第|ep?\.?\s*)\d{1,4}\s*(?:[集话話回期]\s*)?[-~至–]\s*(?:第|ep?)?\s*\d{1,4}(?!\d|[a-z])""", RegexOption.IGNORE_CASE) // i18n: keep
     private val part = Regex("""(?:[集话話期回]\s*|[\[(【]\s*|\d\s*)([上中下])(?=\s*(?:[)\]】]|篇|半|$))""") // i18n: keep
     private val plainSuffix = Regex("""(?:^|[\s_-])(\d{1,4})$""")
-    private val animated = Regex("动漫|动画|番剧|新番|国漫|日漫|美漫|韩漫|动态漫|卡通|anime|animation|dongman|donghua|bangumi", RegexOption.IGNORE_CASE)
-    private val live = Regex("tv[ -]?series|真人|电视剧|连续剧|国产剧|美剧|日剧|韩剧|港剧|台剧|网剧|特摄|特撮|drama|live[ -]?action", RegexOption.IGNORE_CASE)
-    private val movie = Regex("电影|剧场版|movie|film", RegexOption.IGNORE_CASE)
-    private val variety = Regex("综艺|真人秀|variety", RegexOption.IGNORE_CASE)
+    private val animated = Regex("动漫|动画|番剧|新番|国漫|日漫|美漫|韩漫|动态漫|卡通|anime|animation|dongman|donghua|bangumi", RegexOption.IGNORE_CASE) // i18n: keep
+    private val live = Regex("tv[ -]?series|真人|电视剧|连续剧|国产剧|美剧|日剧|韩剧|港剧|台剧|网剧|特摄|特撮|drama|live[ -]?action", RegexOption.IGNORE_CASE) // i18n: keep
+    private val movie = Regex("电影|剧场版|movie|film", RegexOption.IGNORE_CASE) // i18n: keep
+    private val variety = Regex("综艺|真人秀|variety", RegexOption.IGNORE_CASE) // i18n: keep
 
     fun simple(text: String?): String = Trans.t2s(text.orEmpty()).orEmpty().trim()
 
@@ -34,7 +34,7 @@ internal object DanmuMatch {
         val digits = value.replace('两', '二').replace('〇', '零')
         if (!units.containsMatchIn(digits)) {
             return digits.fold(0) { result, ch ->
-                val digit = "零一二三四五六七八九".indexOf(ch).takeIf { it >= 0 } ?: return null
+                val digit = "零一二三四五六七八九".indexOf(ch).takeIf { it >= 0 } ?: return null // i18n: keep
                 result * 10 + digit
             }
         }
@@ -51,7 +51,7 @@ internal object DanmuMatch {
                 total += digit.coerceAtLeast(1) * unit
                 digit = 0
             } else {
-                digit = "零一二三四五六七八九".indexOf(ch).takeIf { it >= 0 } ?: return null
+                digit = "零一二三四五六七八九".indexOf(ch).takeIf { it >= 0 } ?: return null // i18n: keep
             }
         }
         return total + digit

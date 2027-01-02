@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import com.github.avbox.osc.ui.theme.controlAccent
-import com.github.avbox.osc.ui.theme.LocalGlobalColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -244,7 +243,7 @@ fun FollowRow(
                         Text(
                             text = progressText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = (LocalGlobalColorScheme.current ?: MaterialTheme.colorScheme).primary,
+                            color = barColor,
                         )
                     }
                 }

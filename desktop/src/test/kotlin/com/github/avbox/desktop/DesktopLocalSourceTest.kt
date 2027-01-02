@@ -3,7 +3,9 @@ package com.github.avbox.desktop
 import com.github.avbox.osc.util.MD5
 import com.github.avbox.shared.core.PlatformEnv
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -83,6 +85,32 @@ class DesktopLocalSourceTest {
 
         assertFalse(DesktopLocalSource.removeForApi("file://" + File(dir, "readme.txt").absolutePath.replace('\\', '/')))
         assertTrue(dir.exists())
+    }
+
+    @Test
+    fun fileUriPreservesPlusAndDecodesPercentOnce() {
+        val origin = File(root, "A+B 电影%20#1.py").apply { writeText("print('original')") }
+        val url = origin.toPath().toUri().toASCIIString()
+        val config = requireNotNull(DesktopLocalSource.packPyTarget(url))
+        assertEquals(config, DesktopLocalSource.existingPyPack(origin.absolutePath))
+        assertEquals(config, DesktopLocalSource.existingPyPack(origin.toURI().toASCIIString()))
+        assertNull(DesktopLocalSource.existingPyPack(File(root, "A+B 电影 #1.py").absolutePath))
+        assertTrue(DesktopLocalSource.removeForOrigin(url))
+        assertTrue(origin.isFile)
+        assertFalse(File(config).exists())
+    }
+
+    @Test
+    fun rejectsUnrelatedFilesAndAuthoritiesInsideValidPack() {
+        val digest = requireNotNull(MD5.encode("isolated"))
+        val dir = packDir(digest)
+        val unrelated = File(dir, "keep.py").apply { writeText("keep") }
+        val uri = File(dir, "spider_${digest.take(8)}.py").toPath().toUri()
+        assertFalse(DesktopLocalSource.removeForApi(unrelated.toURI().toASCIIString()))
+        assertFalse(DesktopLocalSource.removeForApi("file://host" + uri.rawPath))
+        assertFalse(DesktopLocalSource.removeForApi(uri.toASCIIString() + "?fake"))
+        assertTrue(unrelated.exists())
+        assertTrue(DesktopLocalSource.removeForApi(uri.toASCIIString()))
     }
 
     @Test

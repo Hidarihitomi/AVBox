@@ -7,11 +7,14 @@ import com.github.avbox.osc.ui.components.selectionProgress
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,8 +35,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -46,17 +52,28 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -78,6 +95,7 @@ import com.github.avbox.shared.ui.resources.*
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.icon.Icon
+import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
@@ -120,41 +138,7 @@ fun MusicPlayerScreen(
                 PosterBackdrop(state.artwork)
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
-            ) {
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 28.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val side = minOf(maxWidth * 0.84f, maxHeight)
-                    MusicCover(
-                        artwork = state.artwork,
-                        side = side,
-                        onSeed = { argb -> seed = argb },
-                    )
-                }
-
-                MusicInfo(title = state.title, subtitle = state.subtitle)
-
-                if (state.lyrics.isNotEmpty()) {
-                    MusicLyrics(
-                        lines = state.lyrics,
-                        positionMs = state.positionMs,
-                        onSeekLine = onSeek,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                    )
-                }
-
+            MusicPlayerLayout(state, onSeek, onSeed = { seed = it }) { compact, buttonsModifier ->
                 MusicWaveProgress(
                     positionMs = state.positionMs,
                     durationMs = state.durationMs,
@@ -164,36 +148,38 @@ fun MusicPlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(top = 12.dp),
+                        .padding(top = if (compact) 4.dp else 12.dp),
                 )
 
-                MusicControls(
-                    playing = state.playing,
-                    buffering = state.buffering,
-                    onTogglePlay = onTogglePlay,
-                    onPrevious = onPrevious,
-                    onNext = onNext,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                )
-
-                Spacer(Modifier.height(22.dp))
-
-                CompositionLocalProvider(
-                    com.github.avbox.osc.ui.components.LocalCouiBarCapsuleBackdrop provides couiBackdrop,
-                ) {
-                    MusicBottomActions(
-                        playMode = state.playMode,
-                        collected = state.collected,
-                        onCyclePlayMode = onCyclePlayMode,
-                        onToggleCollect = onToggleCollect,
-                        onCast = onCast,
-                        onOpenQueue = { queueVisible.value = true },
+                Column(buttonsModifier) {
+                    MusicControls(
+                        playing = state.playing,
+                        buffering = state.buffering,
+                        onTogglePlay = onTogglePlay,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = if (compact) 4.dp else 16.dp),
                     )
-                }
 
-                Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(if (compact) 8.dp else 22.dp))
+
+                    CompositionLocalProvider(
+                        com.github.avbox.osc.ui.components.LocalCouiBarCapsuleBackdrop provides couiBackdrop,
+                    ) {
+                        MusicBottomActions(
+                            playMode = state.playMode,
+                            collected = state.collected,
+                            onCyclePlayMode = onCyclePlayMode,
+                            onToggleCollect = onToggleCollect,
+                            onCast = onCast,
+                            onOpenQueue = { queueVisible.value = true },
+                        )
+                    }
+
+                    Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
+                }
             }
 
             MusicTipOverlay(state.tip)
@@ -232,6 +218,84 @@ fun MusicPlayerScreen(
         }
 
         MusicCastOverlay(state)
+    }
+}
+
+@Composable
+private fun MusicPlayerLayout(
+    state: MusicPlayerState,
+    onSeek: (Long) -> Unit,
+    onSeed: (Int?) -> Unit,
+    playback: @Composable (compact: Boolean, buttonsModifier: Modifier) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        val compact = maxHeight < 480.dp
+        // Keep the action capsule reachable first when even the compact controls overflow.
+        // The lyrics list stays in a separate, bounded pane, not inside this scroll view.
+        val scroll = if (compact) Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true) else Modifier
+        if (compact && maxWidth >= PlaybackControlsWidth * 2) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                MusicTrackPane(state, onSeek, onSeed, Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.weight(1f).then(scroll)) { playback(true, Modifier) }
+            }
+        } else {
+            val trackSpace = minOf(maxHeight * 0.4f, if (state.lyrics.isEmpty()) 80.dp else 144.dp)
+            val playbackHeight = maxHeight - trackSpace
+            // Only scroll the button rows sideways; waveform dragging must still seek.
+            val buttons = if (maxWidth < PlaybackControlsWidth) {
+                Modifier.horizontalScroll(rememberScrollState()).width(PlaybackControlsWidth)
+            } else Modifier
+            Column(Modifier.fillMaxSize()) {
+                MusicTrackPane(state, onSeek, onSeed, Modifier.weight(1f).fillMaxWidth())
+                Column(Modifier.heightIn(max = playbackHeight).then(scroll)) {
+                    playback(compact, buttons)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicTrackPane(
+    state: MusicPlayerState,
+    onSeek: (Long) -> Unit,
+    onSeed: (Int?) -> Unit,
+    modifier: Modifier,
+) {
+    BoxWithConstraints(modifier) {
+        val hasLyrics = state.lyrics.isNotEmpty()
+        val inlineCover = maxHeight < (if (hasLyrics) 224.dp else 136.dp)
+        val headerLimit = if (hasLyrics) maxHeight * 0.5f else maxHeight
+        val compactLyrics = maxHeight < 320.dp
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            if (inlineCover) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = headerLimit)
+                        .couiVerticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MusicCover(state.artwork, minOf(56.dp, headerLimit), onSeed)
+                    MusicInfo(state.title, state.subtitle, horizontalPadding = 12.dp)
+                }
+            } else {
+                BoxWithConstraints(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MusicCover(state.artwork, minOf(maxWidth * 0.84f, maxHeight), onSeed)
+                }
+                MusicInfo(state.title, state.subtitle)
+            }
+            if (hasLyrics) {
+                MusicLyrics(
+                    lines = state.lyrics,
+                    positionMs = state.positionMs,
+                    onSeekLine = onSeek,
+                    compact = compactLyrics,
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
+                )
+            }
+        }
     }
 }
 
@@ -390,11 +454,11 @@ private fun MusicCover(artwork: String, side: Dp, onSeed: (Int?) -> Unit) {
 }
 
 @Composable
-private fun MusicInfo(title: String, subtitle: String) {
+private fun MusicInfo(title: String, subtitle: String, horizontalPadding: Dp = 28.dp) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 28.dp)
+            .padding(horizontal = horizontalPadding)
             .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -423,12 +487,16 @@ private fun MusicLyrics(
     lines: List<LyricLine>,
     positionMs: Long,
     onSeekLine: (Long) -> Unit,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
     val current = remember(lines, positionMs) { lyricIndex(lines, positionMs) }
-    LaunchedEffect(current) {
-        if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0))
+    LaunchedEffect(current, compact) {
+        if (current >= 0) {
+            // In a one-line viewport, showing the previous line would hide the active one.
+            listState.animateScrollToItem(if (compact) current else (current - 1).coerceAtLeast(0))
+        }
     }
     LazyColumn(
         state = listState,
@@ -454,6 +522,8 @@ private fun MusicLyrics(
     }
 }
 
+private const val MUSIC_SEEK_STEP_MS = 10_000L
+
 @Composable
 private fun MusicWaveProgress(
     positionMs: Long,
@@ -467,8 +537,26 @@ private fun MusicWaveProgress(
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var widthPx by remember { mutableFloatStateOf(1f) }
     val amplitudes = remember { WaveAmplitudeCache() }
-    val duration = durationMs.coerceAtLeast(1L)
-    val fraction = if (dragging) dragFraction else (positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    val seekable = durationMs > 0
+    val currentMs = when {
+        !seekable -> positionMs.coerceAtLeast(0L)
+        dragging -> (dragFraction * durationMs).toLong().coerceIn(0L, durationMs)
+        else -> positionMs.coerceIn(0L, durationMs)
+    }
+    val fraction = if (seekable) currentMs.toFloat() / durationMs else 0f
+    val elapsed = formatDuration(currentMs)
+    val total = formatDuration(durationMs)
+    val label = stringResource(Res.string.music_default_name)
+    var focused by remember { mutableStateOf(false) }
+    val focusRing = if (focused) Modifier.border(1.dp, CouiTheme.colorScheme.accent, RoundedCornerShape(6.dp)) else Modifier
+
+    fun seekTo(targetMs: Long): Boolean {
+        if (!seekable) return false
+        val target = targetMs.coerceIn(0L, durationMs)
+        if (target == currentMs) return false
+        onSeek(target)
+        return true
+    }
 
     val phaseState = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(playing) {
@@ -501,16 +589,39 @@ private fun MusicWaveProgress(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
+                .semantics {
+                    contentDescription = label
+                    if (seekable) {
+                        stateDescription = "$elapsed / $total"
+                        progressBarRangeInfo = ProgressBarRangeInfo(currentMs.toFloat(), 0f..durationMs.toFloat())
+                        setProgress { target -> target.isFinite() && seekTo(target.toLong()) }
+                    } else {
+                        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                        disabled()
+                    }
+                }
+                .onKeyEvent { event ->
+                    if (!seekable || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    when (event.key) {
+                        Key.DirectionLeft -> seekTo(currentMs - MUSIC_SEEK_STEP_MS)
+                        Key.DirectionRight -> seekTo(currentMs + MUSIC_SEEK_STEP_MS)
+                        else -> return@onKeyEvent false
+                    }
+                    true
+                }
+                .onFocusChanged { focused = it.isFocused }
+                .focusable(enabled = seekable)
+                .then(focusRing)
                 .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
-                .pointerInput(durationMs) {
+                .pointerInput(durationMs, onSeek) {
+                    if (!seekable) return@pointerInput
                     detectTapGestures { offset ->
-                        if (durationMs > 0) {
-                            val target = (offset.x / size.width).coerceIn(0f, 1f)
-                            onSeek((target * durationMs).toLong())
-                        }
+                        val target = (offset.x / size.width).coerceIn(0f, 1f)
+                        onSeek((target * durationMs).toLong())
                     }
                 }
                 .draggable(
+                    enabled = seekable,
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
                         dragFraction = (dragFraction + delta / widthPx).coerceIn(0f, 1f)
@@ -557,12 +668,12 @@ private fun MusicWaveProgress(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = formatDuration(if (dragging) (dragFraction * durationMs).toLong() else positionMs),
+                text = elapsed,
                 kind = CouiTextKind.GroupTitle,
                 color = CouiTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = formatDuration(durationMs),
+                text = total,
                 kind = CouiTextKind.GroupTitle,
                 color = CouiTheme.colorScheme.onSurfaceVariant,
             )
@@ -602,13 +713,15 @@ private fun MusicControls(
             onClick = onPrevious,
         )
         Spacer(Modifier.width(SkipToPlayGap))
-        val playContentColor = CouiTheme.colorScheme.onAccent
+        val dark = CouiTheme.isDark
+        val playBackground = if (dark) Color.White else Color.Black
+        val playContentColor = if (dark) Color.Black else Color.White
         val playLabel = stringResource(if (playing) Res.string.common_pause else Res.string.common_play)
         Box(
             modifier = Modifier
                 .size(width = PlayButtonWidth, height = PlayButtonHeight)
                 .clip(CircleShape)
-                .background(CouiTheme.colorScheme.accent)
+                .background(playBackground)
                 .musicAction(onTogglePlay)
                 .semantics { contentDescription = playLabel },
             contentAlignment = Alignment.Center,

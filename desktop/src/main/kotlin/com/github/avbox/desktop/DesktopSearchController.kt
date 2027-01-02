@@ -21,6 +21,8 @@ import com.github.avbox.osc.util.KVKeys
 import com.github.avbox.osc.util.SearchLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -28,11 +30,13 @@ import java.util.ArrayList
 
 internal class DesktopSearchController(
     private val queries: SourceQueries,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val sourcesProvider: () -> List<SourceBean> = { DesktopConfigStore.current().sources },
     private val pickedProvider: () -> Set<String> = { DesktopConfigStore.searchKeys() },
     private val homeKeyProvider: () -> String? = { DesktopConfigStore.current().homeSourceBean()?.key },
 ) : TmdbPosterCache {
+
+    private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
 
     override fun tmdbCachedPoster(name: String?, year: Int, altName: String?): String? =
         TmdbPoster.cachedPoster(name, year, altName)
@@ -89,33 +93,20 @@ internal class DesktopSearchController(
 
     private var timeoutJob: Job? = null
 
-    fun start() {
-        if (started) return
+    fun start(initialQuery: String? = null) {
+        if (started || !scope.isActive) return
         started = true
         history = readHistory()
         scope.launch {
             queries.searchResult.flow.collect { data -> onResult(data) }
         }
         scope.launch { hotSearch = SearchDiscoveryApi.hotSearch() }
+        if (!initialQuery.isNullOrBlank()) search(initialQuery)
     }
 
-    fun reset() {
-        generation++
-        timeoutJob?.cancel()
-        timeoutJob = null
-        pumpJob?.cancel()
-        pumpJob = null
-        pendingSources.clear()
-        inFlightSources.clear()
-        clearSuggest()
+    fun close() {
+        scope.cancel()
         queries.cancelSearch()
-        query = ""
-        searchedTitle = ""
-        exactMatch = false
-        sitesEmpty = false
-        running = false
-        results = emptyList()
-        selectedSource = null
     }
 
     fun selectLayout(layout: SearchLayout) {
@@ -144,7 +135,7 @@ internal class DesktopSearchController(
 
     fun search(title: String) {
         val keyword = title.trim()
-        if (keyword.isEmpty()) return
+        if (keyword.isEmpty() || !scope.isActive) return
         query = keyword
         selectedSource = null
         generation++

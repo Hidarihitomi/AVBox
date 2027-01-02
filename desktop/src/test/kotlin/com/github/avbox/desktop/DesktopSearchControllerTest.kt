@@ -53,7 +53,11 @@ class DesktopSearchControllerTest {
             searchCalls.add(sourceKey)
         }
 
-        override fun cancelSearch() = Unit
+        var cancelCount = 0
+
+        override fun cancelSearch() {
+            cancelCount++
+        }
 
         override fun action(sourceKey: String?, action: String?) = Unit
 
@@ -140,6 +144,56 @@ class DesktopSearchControllerTest {
         queries.searchResult.postValue(xml)
 
         assertEquals(listOf("凡人修仙传"), search.results[0].videos.map { it.name })
+    }
+
+    @Test
+    fun nestedSearchKeepsParentResultsAndOnlyCancelsThePoppedSession() {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).format(java.util.Date())
+        KV.put(KVKeys.HOME_HOT, """{"data":[{"title":"demo"}]}""")
+        KV.put(KVKeys.HOME_HOT_DAY, today)
+        DesktopConfigStore.setExactMatch(false)
+        val channels = mutableListOf<FakeQueries>()
+        val navigator = DesktopNavigator(DesktopRoute.Home) {
+            controller(FakeQueries().also { channels.add(it) }, setOf("py_demo", "json_src"))
+        }
+        fun result(key: String, title: String) = AbsXml().apply {
+            searchToken = "1"
+            sourceKey = key
+            movie = Movie().apply { videoList = mutableListOf(video(title)) }
+        }
+        navigator.push(DesktopRoute.Search("A"))
+        val parent = requireNotNull(navigator.currentEntry.search)
+        parent.start("A")
+        channels[0].searchResult.postValue(result("py_demo", "A"))
+        parent.selectSource("py_demo")
+        parent.query = "draft"
+        val all = DesktopRoute.SearchAll("py_demo", "demo")
+        navigator.push(all)
+        assertTrue(navigator.currentEntry.search === parent)
+
+        navigator.push(DesktopRoute.Search("B"))
+        val child = requireNotNull(navigator.currentEntry.search)
+        child.start("B")
+        channels[1].searchResult.postValue(result("py_demo", "B"))
+        channels[0].searchResult.postValue(result("json_src", "A2"))
+        assertEquals("B", child.results.first().videos.single().name)
+        assertTrue(child.running)
+        navigator.pop()
+        channels[1].searchResult.postValue(result("json_src", "B2"))
+        assertTrue(child.results.last().videos.isEmpty())
+        assertEquals(2, channels[1].cancelCount)
+        assertEquals(all, navigator.current)
+        assertTrue(navigator.currentEntry.search === parent)
+        assertEquals(listOf("A", "A2"), parent.results.flatMap { it.videos }.map { it.name })
+        assertFalse(parent.running)
+        navigator.pop()
+        requireNotNull(navigator.currentEntry.search).start("A")
+        assertEquals("draft", parent.query)
+        assertEquals("A", parent.searchedTitle)
+        assertEquals("py_demo", parent.selectedSource)
+        assertEquals(1, channels[0].cancelCount)
+        navigator.pop()
+        assertEquals(2, channels[0].cancelCount)
     }
 
     @Test

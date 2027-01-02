@@ -30,10 +30,9 @@ object EpisodeTotals {
     }
 
     @Synchronized
-    fun remove(owner: String) {
+    internal fun removeOwners(owners: Set<String>) {
         val map = read()
-        if (map.remove(owner) == null) return
-        KV.put(KEY, map)
+        if (map.keys.removeAll(owners)) KV.put(KEY, map)
     }
 
     @Synchronized

@@ -64,7 +64,7 @@ internal sealed interface DesktopRoute {
     data object Logs : DesktopRoute
 }
 
-internal data class NavEntry(val id: Long, val route: DesktopRoute)
+internal data class NavEntry(val id: Long, val route: DesktopRoute, val search: DesktopSearchController? = null)
 
 private fun routeStateKey(id: Long): String = "route_entry_$id"
 
@@ -98,13 +98,17 @@ internal object DesktopTags {
     const val LOG_CLEAR = "desktop_log_clear"
 }
 
-internal class DesktopNavigator(initial: DesktopRoute) {
+internal class DesktopNavigator(initial: DesktopRoute, private val createSearch: () -> DesktopSearchController) {
 
-    private val routes = mutableStateListOf(NavEntry(0L, initial))
+    private val routes = mutableStateListOf<NavEntry>()
 
-    private var nextEntryId = 1L
+    private var nextEntryId = 0L
 
     private var forwardState by mutableStateOf(true)
+
+    init {
+        push(initial)
+    }
 
     val forward: Boolean get() = forwardState
 
@@ -117,14 +121,25 @@ internal class DesktopNavigator(initial: DesktopRoute) {
     val entryIds: Set<Long> get() = routes.map { it.id }.toSet()
 
     fun push(route: DesktopRoute) {
+        val search = when (route) {
+            is DesktopRoute.Search -> createSearch()
+            is DesktopRoute.SearchAll -> routes.lastOrNull()?.search ?: return
+            else -> null
+        }
         forwardState = true
-        routes.add(NavEntry(nextEntryId++, route))
+        routes.add(NavEntry(nextEntryId++, route, search))
     }
 
     fun pop(): DesktopRoute? {
         if (routes.size <= 1) return null
         forwardState = false
-        return routes.removeAt(routes.lastIndex).route
+        val leaving = routes.removeAt(routes.lastIndex)
+        if (leaving.route is DesktopRoute.Search) leaving.search?.close()
+        return leaving.route
+    }
+
+    fun close() {
+        routes.filter { it.route is DesktopRoute.Search }.forEach { it.search?.close() }
     }
 }
 
@@ -132,7 +147,6 @@ internal class DesktopAppControllers(
     val queries: SourceQueries,
     val home: DesktopHomeController,
     val library: DesktopLibraryController,
-    val search: DesktopSearchController,
     val folder: DesktopFolderController,
 )
 
@@ -239,7 +253,7 @@ internal fun DesktopRouteHost(
                             }
 
                             is DesktopRoute.Search -> DesktopSearchPage(
-                                search = controllers.search,
+                                search = requireNotNull(entry.search),
                                 initialQuery = route.initialQuery,
                                 onBack = actions.pop,
                                 onOpenCard = actions.openCard,
@@ -250,7 +264,7 @@ internal fun DesktopRouteHost(
                             )
 
                             is DesktopRoute.SearchAll -> DesktopSearchAllPage(
-                                search = controllers.search,
+                                search = requireNotNull(entry.search),
                                 sourceKey = route.sourceKey,
                                 sourceName = route.sourceName,
                                 onBack = actions.pop,

@@ -36,6 +36,13 @@ internal fun resolveThemeScheme(platformScheme: ColorScheme?, config: ThemeConfi
 
 data class ThemeAccent(val color: Color, val contentColor: Color)
 
+// Desktop's platform palette is the blue preset. Resolve it for the target mode
+// rather than inheriting a poster palette (or a light-mode foreground) in detail.
+fun defaultControlAccent(dark: Boolean): ThemeAccent {
+    val scheme = customScheme(BlueSeedArgb, dark, DefaultPaletteStyle)
+    return ThemeAccent(scheme.primary, scheme.onPrimary)
+}
+
 fun resolveThemeAccent(config: ThemeConfig, dark: Boolean): ThemeAccent? {
     if (config.source != ThemeSource.CUSTOM) return null
     val palette = dynamicPalette(config.seedArgb, dark, config.style)

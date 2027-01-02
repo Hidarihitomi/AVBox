@@ -51,6 +51,7 @@ import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
 import com.itos.coui.layout.Item
 import com.itos.coui.slider.Slider
+import com.itos.coui.switch.CouiSwitchDefaults
 import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
@@ -64,13 +65,25 @@ import org.jetbrains.compose.resources.painterResource
 fun couiSettingsColors(): CouiPageColors = CouiPageDefaults.themeColors()
 
 @Composable
+internal fun settingsSwitchColors() = with(CouiTheme.colorScheme) {
+    CouiSwitchDefaults.colors(controlAccent, dark = CouiTheme.isDark)
+        .copy(focusOutline = accentOnSurface.copy(alpha = 0.4f))
+}
+
+@Composable
 fun CouiThemeSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    Switch(modifier = modifier, checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    Switch(
+        modifier = modifier,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        colors = settingsSwitchColors(),
+    )
 }
 
 val LocalCouiSheetBackdrop = staticCompositionLocalOf<CouiBackdrop?> { null }
@@ -155,10 +168,10 @@ fun CouiSwitchRow(
             }
         },
         enabled = enabled,
-        title = { CouiText(text = title, kind = CouiTextKind.ItemTitle, color = colors.title) },
+        title = { CouiText(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
         summary = subtitle?.let {
             {
-                CouiText(text = it, kind = CouiTextKind.ItemSummary, color = colors.summary)
+                CouiText(text = it, kind = CouiTextKind.ItemSummary, color = if (enabled) colors.summary else colors.disabled)
             }
         },
         trailing = {
@@ -166,6 +179,7 @@ fun CouiSwitchRow(
                 checked = checked,
                 onCheckedChange = null,
                 onDragCheckedChange = onCheckedChange,
+                colors = settingsSwitchColors(),
                 interactionSource = interaction,
                 enabled = enabled,
             )
@@ -210,8 +224,8 @@ fun CouiOptionRow(
         },
         enabled = enabled,
         onClick = if (enabled) onClick else null,
-        title = { CouiText(text = title, kind = CouiTextKind.ItemTitle, color = colors.title) },
-        summary = subtitle?.let { { CouiText(text = it, kind = CouiTextKind.ItemSummary, color = colors.summary) } },
+        title = { CouiText(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
+        summary = subtitle?.let { { CouiText(text = it, kind = CouiTextKind.ItemSummary, color = if (enabled) colors.summary else colors.disabled) } },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SettingValue(valueText, if (enabled) colors.summary else colors.disabled)
@@ -248,7 +262,7 @@ fun CouiSliderRow(
                 }
             },
             enabled = enabled,
-            title = { CouiText(text = title, kind = CouiTextKind.ItemTitle, color = colors.title) },
+            title = { CouiText(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
             trailing = {
                 CouiText(
                     text = valueText,
@@ -288,8 +302,8 @@ fun CouiValueRow(
 ) {
     val colors = couiSettingsColors()
     Item(
-        icon = iconRes?.let { { RowIcon(it, CouiTheme.colorScheme.accent) } },
-        onClick = onClick,
+        icon = iconRes?.let { { RowIcon(it, if (enabled) CouiTheme.colorScheme.accent else colors.disabled) } },
+        onClick = if (enabled) onClick else null,
         enabled = enabled && onClick != null,
         title = {
             CouiText(

@@ -1,18 +1,10 @@
 package com.github.avbox.osc.ui.page
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.ui.unit.LayoutDirection
 import com.github.avbox.osc.ui.components.CouiListActions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import com.github.avbox.osc.util.VodKeys
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -31,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.bean.TmdbPosterCache
 import com.github.avbox.osc.bean.VodInfo
@@ -74,13 +67,29 @@ fun CouiRecordsPage(
     val navEnd = contentPadding.calculateEndPadding(layoutDirection)
     val navBottom = contentPadding.calculateBottomPadding()
 
-    var mode by rememberSaveable { mutableStateOf(CouiRecordsMode.History) }
+    var mode by rememberSaveable {
+        mutableStateOf(if (state.collectEdit) CouiRecordsMode.Collect else CouiRecordsMode.History)
+    }
     var dialog by remember { mutableStateOf<CouiRecordsDialog?>(null) }
+    val swipeEnabled = !state.historyEdit && !state.collectEdit && dialog == null
+    val pageSelection = rememberCouiPageSelection(
+        selectedPage = mode.ordinal,
+        pageCount = CouiRecordsMode.entries.size,
+        swipeEnabled = swipeEnabled,
+        onSelectPage = { page ->
+            val next = CouiRecordsMode.entries[page]
+            if (mode != next) {
+                // Both click and swipe switch through the same selection-cleanup path.
+                actions.exitEdit()
+                mode = next
+            }
+        },
+    )
 
     val historyListState = rememberLazyGridState()
     val collectListState = rememberLazyGridState()
 
-    val isHistory = mode == CouiRecordsMode.History
+    val isHistory = pageSelection.selectedPage == CouiRecordsMode.History.ordinal
     val editing = if (isHistory) state.historyEdit else state.collectEdit
     val canEdit = if (isHistory) {
         !state.historyIncognito && state.historyItems.isNotEmpty()
@@ -89,45 +98,40 @@ fun CouiRecordsPage(
     }
     val selectedCount = if (isHistory) state.historySelected.size else state.collectSelected.size
 
-    val overlayData = when {
-        isHistory && state.historyIncognito -> LoadStateOverlayData(
-            state = LoadState.Empty,
-            emptyText = stringResource(Res.string.history_incognito),
-            emptyIconRes = Res.drawable.ic_empty_record,
-        )
-
-        isHistory && state.historyLoading -> LoadStateOverlayData(state = LoadState.Loading)
-
-        isHistory && state.historyItems.isEmpty() -> LoadStateOverlayData(
-            state = LoadState.Empty,
-            emptyText = stringResource(Res.string.history_empty),
-            emptyIconRes = Res.drawable.ic_empty_record,
-        )
-
-        !isHistory && state.collectLoading -> LoadStateOverlayData(state = LoadState.Loading)
-
-        !isHistory && state.collectItems.isEmpty() -> LoadStateOverlayData(
-            state = LoadState.Empty,
-            emptyText = stringResource(Res.string.collect_empty),
-            emptyIconRes = Res.drawable.ic_empty_record,
-        )
-
-        else -> null
-    }
+    val overlayData = listOf(
+        when {
+            state.historyIncognito -> LoadStateOverlayData(
+                state = LoadState.Empty,
+                emptyText = stringResource(Res.string.history_incognito),
+                emptyIconRes = Res.drawable.ic_empty_record,
+            )
+            state.historyLoading -> LoadStateOverlayData(state = LoadState.Loading)
+            state.historyItems.isEmpty() -> LoadStateOverlayData(
+                state = LoadState.Empty,
+                emptyText = stringResource(Res.string.history_empty),
+                emptyIconRes = Res.drawable.ic_empty_record,
+            )
+            else -> null
+        },
+        when {
+            state.collectLoading -> LoadStateOverlayData(state = LoadState.Loading)
+            state.collectItems.isEmpty() -> LoadStateOverlayData(
+                state = LoadState.Empty,
+                emptyText = stringResource(Res.string.collect_empty),
+                emptyIconRes = Res.drawable.ic_empty_record,
+            )
+            else -> null
+        },
+    )
 
     TabEditBackHandler(editing, actions.exitEdit)
 
-    LaunchedEffect(mode) {
-        actions.exitEdit()
-        dialog = null
+    LaunchedEffect(state.historyLoading, state.historyItems) {
+        if (!state.historyLoading) actions.pruneHistorySelection(state.historyItems.map { historyKey(it) }.toSet())
     }
 
-    LaunchedEffect(state.historyItems) {
-        actions.pruneHistorySelection(state.historyItems.map { historyKey(it) }.toSet())
-    }
-
-    LaunchedEffect(state.collectItems) {
-        actions.pruneCollectSelection(state.collectItems.map { it.id }.toSet())
+    LaunchedEffect(state.collectLoading, state.collectItems) {
+        if (!state.collectLoading) actions.pruneCollectSelection(state.collectItems.map { it.id }.toSet())
     }
 
     var historyScrollPending by remember { mutableStateOf(false) }
@@ -175,22 +179,20 @@ fun CouiRecordsPage(
                 SegmentedControl(
                     modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
                     labels = listOf(stringResource(Res.string.history_title), stringResource(Res.string.common_collect)),
-                    selectedIndex = if (isHistory) 0 else 1,
-                    onSelected = { mode = if (it == 0) CouiRecordsMode.History else CouiRecordsMode.Collect },
+                    selectedIndex = pageSelection.selectedPage,
+                    enabled = dialog == null,
+                    onSelected = { index ->
+                        if (dialog == null) pageSelection.selectPage(index)
+                    },
                 )
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                AnimatedContent(
-                    targetState = mode,
-                    transitionSpec = {
-                        val towardsEnd = targetState == CouiRecordsMode.Collect
-                        val sign = if (towardsEnd == (layoutDirection == LayoutDirection.Ltr)) 1 else -1
-                        (fadeIn(tween(175)) + slideInHorizontally(tween(220)) { sign * it / 10 }) togetherWith
-                            (fadeOut(tween(125)) + slideOutHorizontally(tween(180)) { -sign * it / 10 })
-                    },
-                    label = "recordsSegment",
-                ) { m ->
-                    when (m) {
+            CouiSwipePager(
+                selection = pageSelection,
+                userScrollEnabled = swipeEnabled,
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("couiRecordsPager"),
+            ) { page ->
+                Box(Modifier.fillMaxSize().testTag("couiRecordsPage$page")) {
+                    when (CouiRecordsMode.entries[page]) {
                         CouiRecordsMode.History -> {
                             val body: @Composable () -> Unit = {
                                 HistoryTab(
@@ -224,7 +226,7 @@ fun CouiRecordsPage(
                                     items = state.collectItems,
                                     loading = state.collectLoading,
                                     placementAnim = state.collectPlacementAnim,
-                                    unavailableKeys = state.collectUnavailable,
+                                    unavailableIds = state.collectUnavailable,
                                     columns = state.collectColumns,
                                     progressFor = { item ->
                                         val local = item.cid.isNullOrEmpty() || item.cid == currentCid
@@ -250,8 +252,11 @@ fun CouiRecordsPage(
                             }
                         }
                     }
+                    LoadStateOverlay(
+                        data = overlayData[page],
+                        modifier = Modifier.fillMaxSize().padding(start = navStart, bottom = navBottom),
+                    )
                 }
-                LoadStateOverlay(data = overlayData, modifier = Modifier.fillMaxSize().padding(start = navStart, bottom = navBottom))
             }
         }
     }

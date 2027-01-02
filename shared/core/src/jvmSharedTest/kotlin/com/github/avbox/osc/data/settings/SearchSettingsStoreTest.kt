@@ -77,6 +77,22 @@ class SearchSettingsStoreTest {
     }
 
     @Test
+    fun siteRulesRoundTripWithoutLeakingAcrossSubscriptions() {
+        val rules = SearchSiteRules(listOf("movie", "series"), setOf("b"))
+        val sites = setOf("a", "b")
+        SearchSettingsStore.putSourcesForSearch("first", setOf("a"), sites, rules)
+        SearchSettingsStore.putSourcesForSearch("second", sites, sites)
+        SearchSettingsStore.reloadForTest()
+        assertEquals(mapOf("first" to rules), SearchSettingsStore.current.siteRules)
+        assertEquals(setOf("a"), SearchSettingsStore.currentSelection("first"))
+        assertNull(SearchSettingsStore.currentSelection("second"))
+        SearchSettingsStore.putSourcesForSearch("first", sites, sites)
+        SearchSettingsStore.reloadForTest()
+        assertTrue(SearchSettingsStore.current.siteRules.isEmpty())
+        assertFalse(KV.contains(KVKeys.SEARCH_SITE_RULES))
+    }
+
+    @Test
     fun unknownApiHasNoSelection() {
         assertNull(SearchSettingsStore.currentSelection("api-a"))
         assertFalse(SearchSettingsStore.isSourcesEmpty("api-a"))

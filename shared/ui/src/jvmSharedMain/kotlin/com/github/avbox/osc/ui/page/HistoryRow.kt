@@ -6,7 +6,6 @@ import com.github.avbox.osc.util.EpisodeMatcher
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import com.github.avbox.osc.ui.components.platformCombinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,7 +68,7 @@ fun HistoryRow(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(HistoryCardCorner))
-                .platformCombinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .recordCardClickable(editMode, selected, onClick, onLongClick)
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

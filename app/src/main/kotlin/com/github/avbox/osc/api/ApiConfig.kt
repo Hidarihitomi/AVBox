@@ -277,21 +277,7 @@ class ApiConfig private constructor() {
         val live_api_url = KV.get(KVKeys.LIVE_API_URL, "")
         if (live_api_url.isEmpty() || apiUrl == live_api_url) {
             AppLog.i("echo-load-config_live")
-            initLiveSettings()
-            if (infoJson.has("lives")) {
-                val lives_groups = infoJson.get("lives").asJsonArray
-                var live_group_index = liveGroupIndex
-                if (live_group_index > lives_groups.size() - 1) live_group_index = 0
-                LiveSettingsStore.replaceGroupList(lives_groups)
-                try {
-                    liveSettingGroups[5].liveSettingItems = ConfigParser.parseLiveSettingItems(lives_groups)
-                } catch (e: Exception) {
-                    AppLog.e("ApiConfig", e)
-                }
-
-                val livesOBJ = lives_groups.get(live_group_index).asJsonObject
-                loadLiveApi(livesOBJ)
-            }
+            applyLiveGroups(infoJson)
         }
 
         vodHosts = if (infoJson.has("hosts")) ConfigParser.parseHosts(infoJson.getAsJsonArray("hosts")) else null
@@ -372,26 +358,35 @@ class ApiConfig private constructor() {
         liveChannelGroupList = ArrayList()
         val infoJson = gson.fromJson(jsonStr, JsonObject::class.java)
         spiderLoader.liveSpider = ConfigDefaults.safeJsonString(infoJson, "spider", "")
-        initLiveSettings()
-        if (infoJson.has("lives")) {
-            val lives_groups = infoJson.get("lives").asJsonArray
-
-            var live_group_index = liveGroupIndex
-            if (live_group_index > lives_groups.size() - 1) live_group_index = 0
-            LiveSettingsStore.replaceGroupList(lives_groups)
-            try {
-                liveSettingGroups[5].liveSettingItems = ConfigParser.parseLiveSettingItems(lives_groups)
-            } catch (e: Exception) {
-                AppLog.e("ApiConfig", e)
-            }
-
-            val livesOBJ = lives_groups.get(live_group_index).asJsonObject
-            loadLiveApi(livesOBJ)
-        }
+        applyLiveGroups(infoJson)
 
         liveHosts = if (infoJson.has("hosts")) ConfigParser.parseHosts(infoJson.getAsJsonArray("hosts")) else null
         HttpClients.refreshHosts()
         AppLog.i("echo-api-live-config-----------load")
+    }
+
+    private fun applyLiveGroups(config: JsonObject) {
+        initLiveSettings()
+        val groups = JsonArray()
+        config.get("lives")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { group ->
+            if (group.isJsonObject) groups.add(group)
+        }
+        LiveSettingsStore.replaceGroupList(groups)
+        if (groups.size() == 0) {
+            liveChannelGroupList = ArrayList()
+            spiderLoader.resetCurrentLiveSpider()
+            resetLiveKvOnUnsupportedLine()
+            return
+        }
+        val savedIndex = liveGroupIndex
+        val index = savedIndex.takeIf { it in 0 until groups.size() } ?: 0
+        if (index != savedIndex) liveGroupIndex = index
+        try {
+            liveSettingGroups[5].liveSettingItems = ConfigParser.parseLiveSettingItems(groups)
+        } catch (e: Exception) {
+            AppLog.e("ApiConfig", e)
+        }
+        loadLiveApi(groups.get(index).asJsonObject)
     }
 
     private fun initLiveSettings() {

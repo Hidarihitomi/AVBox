@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,9 @@ fun CastSheet(sheet: CastSheetState, slideFromEnd: Boolean = false, onDismiss: (
 @Composable
 private fun CastSheetContent(sheet: CastSheetState, slideFromEnd: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val tvBoxFailedText by rememberUpdatedState(androidStringResource(R.string.toast_cast_tvbox_failed))
+    val castSuccessText by rememberUpdatedState(androidStringResource(R.string.toast_cast_success))
+    val castFailedText by rememberUpdatedState(androidStringResource(R.string.toast_cast_failed))
     val activity = remember(context) { context.findActivityOrNull() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var searchFinished by remember { mutableStateOf(false) }
@@ -126,7 +131,7 @@ private fun CastSheetContent(sheet: CastSheetState, slideFromEnd: Boolean, onDis
                 RemoteTVBox.post("http://" + device.id + "/action", params, object : okhttp3.Callback {
                     override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                         mainHandler.post {
-                            PlatformToast.show(context.getString(R.string.toast_cast_tvbox_failed))
+                            PlatformToast.show(tvBoxFailedText)
                         }
                     }
 
@@ -140,28 +145,28 @@ private fun CastSheetContent(sheet: CastSheetState, slideFromEnd: Boolean, onDis
                             if (ok) {
                                 RemoteTVBox.avalible = requireNotNull(device.id)
                                 PlayerCatalog.invalidateCache()
-                                PlatformToast.show(context.getString(R.string.toast_cast_success))
+                                PlatformToast.show(castSuccessText)
                                 sheet.onCastSuccess()
                                 dismiss()
                             } else {
-                                PlatformToast.show(context.getString(R.string.toast_cast_tvbox_failed))
+                                PlatformToast.show(tvBoxFailedText)
                             }
                         }
                     }
                 })
             } catch (e: Exception) {
-                PlatformToast.show(context.getString(R.string.toast_cast_tvbox_failed))
+                PlatformToast.show(tvBoxFailedText)
             }
         } else {
             DLNACastManager.get().cast(device, sheet.video, object : DLNACastManager.CastCallback {
                 override fun onResult(success: Boolean, msg: String?) {
                     mainHandler.post {
                         if (success) {
-                            PlatformToast.show(context.getString(R.string.toast_cast_success))
+                            PlatformToast.show(castSuccessText)
                             sheet.onCastSuccess()
                             dismiss()
                         } else {
-                            PlatformToast.show(if (msg.isNullOrEmpty()) context.getString(R.string.toast_cast_failed) else msg)
+                            PlatformToast.show(if (msg.isNullOrEmpty()) castFailedText else msg)
                         }
                     }
                 }

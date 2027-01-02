@@ -1,6 +1,8 @@
 package com.github.avbox.osc.api
 
 import com.github.avbox.osc.api.TmdbApi
+import com.github.avbox.osc.bean.HomeKind
+import com.github.avbox.osc.bean.HomePosterRequest
 import com.github.avbox.osc.bean.Movie
 import com.github.avbox.osc.bean.TmdbDetail
 import com.github.avbox.osc.bean.TmdbEpisode
@@ -158,22 +160,18 @@ object TmdbPoster {
         return if (known) "" else null
     }
 
-    enum class HomeKind { Animation, LiveAction, Unknown }
-
-    data class HomePosterRequest(val video: Movie.Video, val kind: HomeKind)
-
     private val animationLabel = Regex(
-        "动漫|動漫|动画|動畫|番剧|番劇|国漫|國漫|日漫|美漫|韩漫|韓漫|动态漫|動態漫|新番|追番|卡通|anime|animation|dongman|donghua|bangumi",
+        "动漫|動漫|动画|動畫|番剧|番劇|国漫|國漫|日漫|美漫|韩漫|韓漫|动态漫|動態漫|新番|追番|卡通|anime|animation|dongman|donghua|bangumi", // i18n: keep
         RegexOption.IGNORE_CASE,
     )
-    private val liveVersion = Regex("真人版|真人剧|真人劇|电视剧版|電視劇版|剧版|劇版|live[ -]?action", RegexOption.IGNORE_CASE)
-    private val liveCategory = Regex("电视剧|電視劇|连续剧|連續劇|国产剧|國產劇|美剧|美劇|日剧|日劇|韩剧|韓劇|港剧|港劇|台剧|台劇|综艺|綜藝|特摄|特攝|特撮|真人")
+    private val liveVersion = Regex("真人版|真人剧|真人劇|电视剧版|電視劇版|剧版|劇版|live[ -]?action", RegexOption.IGNORE_CASE) // i18n: keep
+    private val liveCategory = Regex("电视剧|電視劇|连续剧|連續劇|国产剧|國產劇|美剧|美劇|日剧|日劇|韩剧|韓劇|港剧|港劇|台剧|台劇|综艺|綜藝|特摄|特攝|特撮|真人") // i18n: keep
 
     fun isAnimationSource(name: String?, key: String?, categories: List<String>): Boolean {
         val labelled = animationLabel.containsMatchIn(name.orEmpty()) || animationLabel.containsMatchIn(key.orEmpty())
         if (labelled) return true
         return categories.count { animationLabel.containsMatchIn(it) } >= 2 &&
-            categories.none { liveCategory.containsMatchIn(it) || it == "电影" || it == "電影" }
+            categories.none { liveCategory.containsMatchIn(it) || it == "电影" || it == "電影" } // i18n: keep
     }
 
     fun homeKind(video: Movie.Video, category: String?, animationSource: Boolean): HomeKind {

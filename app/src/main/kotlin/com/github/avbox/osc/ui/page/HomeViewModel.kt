@@ -10,8 +10,11 @@ import com.github.avbox.osc.api.SortAdjuster
 import com.github.avbox.osc.api.TmdbPoster
 import com.github.avbox.osc.bean.AbsSortXml
 import com.github.avbox.osc.bean.AbsXml
+import com.github.avbox.osc.bean.HomeKind
+import com.github.avbox.osc.bean.HomePosterRequest
 import com.github.avbox.osc.bean.Movie
 import com.github.avbox.osc.bean.MovieSort
+import com.github.avbox.osc.bean.SearchRuleResult
 import com.github.avbox.osc.bean.SourceBean
 import com.github.avbox.osc.bean.TmdbPosterCache
 import com.github.avbox.osc.sourcedata.SourceRuntimeState
@@ -80,28 +83,28 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
     fun heroPosters(
         videos: List<Movie.Video>,
         partitions: List<HomePartitionUi>,
-    ): List<TmdbPoster.HomePosterRequest> = videos.take(HERO_VIDEO_COUNT).map { video ->
+    ): List<HomePosterRequest> = videos.take(HERO_VIDEO_COUNT).map { video ->
         val category = categoryOf(video)
         val explicit = TmdbPoster.homeKind(video, category, animationSource = false)
-        val kind = if (explicit != TmdbPoster.HomeKind.Unknown) explicit else {
+        val kind = if (explicit != HomeKind.Unknown) explicit else {
             partitionKind(video, partitions) ?: TmdbPoster.homeKind(video, category, animationSource)
         }
-        TmdbPoster.HomePosterRequest(video, kind)
+        HomePosterRequest(video, kind)
     }
 
     // A recommendation can occur in generic sections before its real category. Match by ID, not title.
-    private fun partitionKind(video: Movie.Video, partitions: List<HomePartitionUi>): TmdbPoster.HomeKind? {
+    private fun partitionKind(video: Movie.Video, partitions: List<HomePartitionUi>): HomeKind? {
         for (section in partitions) {
             val match = section.videos.firstOrNull { entry ->
                 entry === video || (!video.id.isNullOrBlank() && entry.id == video.id && entry.sourceKey == video.sourceKey)
             } ?: continue
             val kind = TmdbPoster.homeKind(match, section.sort.name, animationSource = false)
-            if (kind != TmdbPoster.HomeKind.Unknown) return kind
+            if (kind != HomeKind.Unknown) return kind
         }
         return null
     }
 
-    suspend fun resolveHomePoster(request: TmdbPoster.HomePosterRequest): String? = TmdbPoster.homePoster(request)
+    suspend fun resolveHomePoster(request: HomePosterRequest): String? = TmdbPoster.homePoster(request)
 
     private fun str(resId: Int, vararg args: Any): String {
         val context = AppContextHolder.context() ?: return ""
@@ -131,7 +134,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
 
     fun applySourceSelection(keys: Set<String>) = SearchSourcesState.applySelection(keys)
 
-    fun addSearchRule(pattern: String, onResult: (SearchSourcesState.RuleResult) -> Unit) {
+    fun addSearchRule(pattern: String, onResult: (SearchRuleResult) -> Unit) {
         viewModelScope.launch { onResult(SearchSourcesState.addRule(pattern)) }
     }
 

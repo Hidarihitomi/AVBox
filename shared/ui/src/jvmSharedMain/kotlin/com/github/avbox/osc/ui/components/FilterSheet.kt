@@ -79,14 +79,14 @@ fun FilterSheet(
                         onConfirm(emptyMap())
                         dismissAnimated()
                     }
-                }) { Text(stringResource(Res.string.filter_clear), color = accent.color) }
+                }) { Text(stringResource(Res.string.filter_clear)) }
                 PlatformTextButton(onClick = {
                     if (!accepted) {
                         accepted = true
                         onConfirm(selection)
                         dismissAnimated()
                     }
-                }) { Text(stringResource(Res.string.common_confirm), color = accent.color) }
+                }) { Text(stringResource(Res.string.common_confirm)) }
             }
         }
     }

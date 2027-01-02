@@ -42,8 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -109,11 +111,26 @@ fun CouiFollowingPage(
     val placementSpec = motionSpatialSpec<IntOffset>()
     val scheme = CouiTheme.colorScheme
 
-    val listState = rememberLazyGridState()
     var dialog by remember { mutableStateOf<CouiFollowingDialog?>(null) }
+    val swipeEnabled = !editMode && dialog == null
+    val pageSelection = rememberCouiPageSelection(
+        selectedPage = FollowingSwipePages.pageForDay(selectedDay),
+        pageCount = FollowingSwipePages.Count,
+        swipeEnabled = swipeEnabled,
+        onSelectPage = { onSelectDay(FollowingSwipePages.dayForPage(it)) },
+    )
+    // Each existing day filter owns its list position, including the whole-week filter.
+    val listStates = (0 until FollowingSwipePages.Count).map { rememberLazyGridState() }
+    val listState = listStates[pageSelection.selectedPage]
+    val activeDay = FollowingSwipePages.dayForPage(pageSelection.selectedPage)
+    val selectDay: (Int?) -> Unit = { day ->
+        if (dialog == null) {
+            if (FollowingSwipePages.pageForDay(day) != pageSelection.selectedPage && editMode) onExitEdit()
+            pageSelection.selectPage(FollowingSwipePages.pageForDay(day))
+        }
+    }
 
     val follows = remember(items) { items.map { it.follow } }
-    val visible = remember(items, selectedDay) { FollowListRules.visible(items, selectedDay) }
 
     val followingOverlay = when {
         loading -> LoadStateOverlayData(state = LoadState.Loading)
@@ -128,7 +145,6 @@ fun CouiFollowingPage(
 
     TabEditBackHandler(editMode, onExitEdit)
     LaunchedEffect(follows) { onPruneSelection(follows.map { it.id }.toSet()) }
-    LaunchedEffect(selectedDay) { if (items.isNotEmpty()) listState.scrollToItem(0) }
 
     CouiCollapsingListScaffold(
         title = stringResource(Res.string.tab_following),
@@ -149,7 +165,16 @@ fun CouiFollowingPage(
             )
         },
     ) { topPad ->
-        if (items.isNotEmpty()) BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        CouiSwipePager(
+            selection = pageSelection,
+            userScrollEnabled = swipeEnabled,
+            modifier = Modifier.fillMaxSize().testTag("couiFollowingPager"),
+        ) { page ->
+            val pageDay = FollowingSwipePages.dayForPage(page)
+            val visible = remember(items, pageDay) { FollowListRules.visible(items, pageDay) }
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag("couiFollowingPage$page")) {
+            val density = LocalDensity.current
+            var filterHeight by remember { mutableStateOf(0.dp) }
             val emptyPadding = ((maxHeight - topPad - navBottom) * 0.22f).coerceAtLeast(16.dp)
             val gap = 12.dp
             val availableWidth = maxWidth - 32.dp - navStart - navEnd
@@ -159,7 +184,7 @@ fun CouiFollowingPage(
             val itemKeys = remember(visible) { visible.uniqueLazyKeys { it.follow.id.toString() } }
             val body: @Composable () -> Unit = {
                 LazyVerticalGrid(
-                    state = listState,
+                    state = listStates[page],
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -172,9 +197,18 @@ fun CouiFollowingPage(
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     item(key = "following_filters", span = { GridItemSpan(maxLineSpan) }) {
-                        CouiWeekdayFilterBar(items, today, selectedDay, onSelectDay)
+                        CouiWeekdayFilterBar(
+                            items = items,
+                            today = today,
+                            selectedDay = activeDay,
+                            onSelectDay = selectDay,
+                            enabled = dialog == null,
+                            modifier = Modifier.onSizeChanged { size ->
+                                filterHeight = with(density) { size.height.toDp() }
+                            },
+                        )
                     }
-                    if (!loading && visible.isEmpty()) {
+                    if (!loading && items.isNotEmpty() && visible.isEmpty()) {
                         item(key = "following_day_empty", span = { GridItemSpan(maxLineSpan) }) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().animateItem(
@@ -187,7 +221,11 @@ fun CouiFollowingPage(
                                     kind = CouiTextKind.ItemSummary,
                                     color = scheme.onSurfaceVariant,
                                 )
-                                CouiCapsuleButton(onClick = { onSelectDay(null) }, style = CouiButtonStyle.Transparent) {
+                                CouiCapsuleButton(
+                                    onClick = { selectDay(null) },
+                                    enabled = dialog == null,
+                                    style = CouiButtonStyle.Transparent,
+                                ) {
                                     CouiText(
                                         text = stringResource(Res.string.following_view_week),
                                         kind = CouiTextKind.Button,
@@ -207,7 +245,7 @@ fun CouiFollowingPage(
                             playedPercent = playedPercents[key],
                             editMode = editMode,
                             selected = follow.id in selected,
-                            selectedDay = selectedDay,
+                            selectedDay = pageDay,
                             today = today,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = effectsSpec,
@@ -234,11 +272,17 @@ fun CouiFollowingPage(
             } else {
                 body()
             }
+            LoadStateOverlay(
+                // Measure the real filter, not a fixed 144.dp: large fonts/small widths must not
+                // let loading/empty content cover the tabs. Wait for the first header measurement.
+                data = followingOverlay.takeIf { filterHeight > 0.dp },
+                modifier = Modifier.fillMaxSize().padding(
+                    start = navStart, end = navEnd,
+                    top = topPad + 8.dp + filterHeight + gap, bottom = navBottom,
+                ),
+            )
+            }
         }
-        LoadStateOverlay(
-            data = followingOverlay,
-            modifier = Modifier.fillMaxSize(),
-        )
     }
 
     val request = when (val current = dialog) {
@@ -268,6 +312,8 @@ internal fun CouiWeekdayFilterBar(
     today: Int,
     selectedDay: Int?,
     onSelectDay: (Int?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val counts = remember(items) { FollowListRules.dayCounts(items) }
     val colors = CouiTheme.colorScheme
@@ -275,7 +321,7 @@ internal fun CouiWeekdayFilterBar(
     val weekProgress = selectionProgress(weekSelected)
     val weekInteraction = remember { MutableInteractionSource() }
     Column(
-        Modifier.fillMaxWidth().selectableGroup()
+        modifier.fillMaxWidth().selectableGroup()
             .background(colors.card, CouiShape(22.dp, 3f))
             .padding(top = 2.dp, bottom = 10.dp),
     ) {
@@ -292,7 +338,10 @@ internal fun CouiWeekdayFilterBar(
             )
             Box(
                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .selectable(weekSelected, weekInteraction, indication = null, role = Role.Tab) { onSelectDay(null) },
+                    .selectable(
+                        selected = weekSelected, interactionSource = weekInteraction,
+                        indication = null, enabled = enabled, role = Role.Tab,
+                    ) { onSelectDay(null) },
                 contentAlignment = Alignment.Center,
             ) {
                 CouiText(
@@ -314,6 +363,7 @@ internal fun CouiWeekdayFilterBar(
                     today = day == today,
                     count = counts[day] ?: 0,
                     modifier = Modifier.weight(1f),
+                    enabled = enabled,
                     onClick = { onSelectDay(day) },
                 )
             }
@@ -328,6 +378,7 @@ private fun CouiDayFilter(
     today: Boolean,
     count: Int,
     modifier: Modifier,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = CouiTheme.colorScheme
@@ -342,7 +393,10 @@ private fun CouiDayFilter(
     Box(
         modifier = modifier.defaultMinSize(minHeight = 64.dp)
             .semantics { contentDescription = description }
-            .selectable(selected, interaction, indication = null, role = Role.Tab, onClick = onClick),
+            .selectable(
+                selected = selected, interactionSource = interaction, indication = null,
+                enabled = enabled, role = Role.Tab, onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(

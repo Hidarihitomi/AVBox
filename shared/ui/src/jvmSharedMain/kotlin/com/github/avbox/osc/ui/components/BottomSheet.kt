@@ -24,6 +24,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -445,7 +450,11 @@ private fun SheetSurface(
     var panelWidthPx by remember { mutableIntStateOf(0) }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val panelMaxHeight = maxHeight * SheetMaxHeightFraction
-        val panelMaxWidth = minOf(endMaxWidth, maxWidth * SHEET_END_WIDTH_FRACTION)
+        // 45% works in landscape but leaves only 162 dp for tracks on a 360 dp phone.
+        // Preserve an outside-tap strip and respect a caller's explicit upper bound.
+        val panelMaxWidth = minOf(
+            endMaxWidth, maxWidth * 0.9f, maxOf(320.dp, maxWidth * SHEET_END_WIDTH_FRACTION),
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -519,14 +528,25 @@ private fun SheetSurface(
                     fromEnd -> ContinuousSheetStart
                     else -> ContinuousSheetTop
                 },
-                color = containerColor ?: MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
+                color = containerColor ?: if (fromEnd) {
+                    // Side drawers including episode selection may be above unblurred video.
+                    MaterialTheme.colorScheme.cardContainer
+                } else {
+                    MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f)
+                },
             ) {
                 CompositionLocalProvider(
                     LocalSheetDismiss provides { dismiss() },
                     LocalSheetDismissThen provides { action -> dismissThen(action) },
                 ) {
                     Column(
-                        modifier = if (centered || fromEnd) Modifier else Modifier.imePadding(),
+                        modifier = when {
+                            centered -> Modifier
+                            fromEnd -> Modifier.windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical),
+                            )
+                            else -> Modifier.imePadding()
+                        },
                     ) {
                         if (!centered) {
                             Column(

@@ -4,7 +4,6 @@ import com.github.avbox.osc.data.PlaybackPorts
 import com.github.avbox.osc.net.HttpClients
 import com.github.avbox.osc.net.ProxyResponsePolicy
 import com.github.avbox.osc.net.StreamProxy
-import com.github.avbox.osc.player.danmu.DanmuMatch
 import com.github.avbox.osc.util.AppLog
 import com.github.avbox.osc.util.RegexUtils
 import com.github.avbox.shared.core.PlatformEnv
@@ -281,8 +280,7 @@ class RemoteServer(port: Int, private val bindHost: String? = null) : NanoHTTPD(
                 vod.seriesMap?.get(vod.playFlag)?.getOrNull(vod.playIndex)?.name
                     ?.takeIf { it.isNotBlank() } ?: (vod.playIndex.coerceAtLeast(0) + 1).toString()
             }
-            val number = DanmuMatch.number(label)
-            params["vodIndex"] = if (number >= 0 && !DanmuMatch.isSpecial(label)) number.toString() else label
+            params["vodIndex"] = ServerQueryPorts.ports?.danmuEpisodeIndex(label) ?: label
         } catch (th: Throwable) {
             AppLog.e("echo-proxy-danmu normalize error: " + th.message)
         }

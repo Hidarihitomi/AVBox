@@ -31,8 +31,6 @@ internal class LiveCatchupController(
     }
 
     private var catchup: JsonObject? = null
-    private var playUrl: String? = null
-    private var shiyiTimeC = 0
 
     fun initLiveObj() {
         catchup = null
@@ -72,53 +70,44 @@ internal class LiveCatchupController(
     }
 
     fun onEpgRowClicked(position: Int): Boolean {
-        if (position == vm.state.value.epg.lookBackIndex) return false
-        val selectedData = vm.state.value.epg.epgList.getOrNull(position) ?: return false
-        if (selectedData.startdateTime == null || selectedData.enddateTime == null) return false
+        val state = vm.state.value
+        val epg = state.epg.epgList.getOrNull(position) ?: return false
+        val start = epg.startdateTime ?: return false
+        val end = epg.enddateTime ?: return false
         val now = Date()
-        if (now.before(selectedData.startdateTime)) return false
-        if (now.after(selectedData.enddateTime) && !canCurrentChannelCatchup()) return false
-        vm.updateEpg { it.copy(lookBackIndex = position) }
-        var switched = false
-        if (!now.before(selectedData.startdateTime) && !now.after(selectedData.enddateTime)) {
-            backToLiveFromEpg()
-            switched = true
-        } else if (canCurrentChannelCatchup()) {
-            startCatchupReplay(selectedData)
-            switched = true
-        }
-        return switched
-    }
-
-    private fun startCatchupReplay(epg: EpgInfo) {
-        val item = vm.state.value.channelList.playingChannel ?: return
-        val videoView = host.videoView() ?: return
+        if (now.before(start)) return false
+        if (!now.after(end)) return backToLiveFromEpg()
+        if (state.timeshift.isBackState && position == state.epg.lookBackIndex) return false
+        if (!canCurrentChannelCatchup()) return false
+        val item = state.channelList.playingChannel ?: return false
+        val videoView = host.videoView() ?: return false
+        val url = buildCatchupUrl(item.urlAt(vm.currentSourceIndex()), epg)
+        if (url.isBlank()) return false
         host.releasePlayerKernel()
-        vm.updateTimeshift { it.copy(isShiyi = true) }
-        val shiyiUrl = buildCatchupUrl(item.urlAt(vm.currentSourceIndex()), epg)
-        if (TextUtils.isEmpty(shiyiUrl)) return
-        AppLog.i("echo-回看地址playUrl :$shiyiUrl")
-        playUrl = shiyiUrl
-        videoView.setUrl(shiyiUrl, host.liveChannelHeader())
+        videoView.setUrl(url, host.liveChannelHeader())
         videoView.start()
-        shiyiTimeC = LiveEpgParser.catchupDurationSeconds(epg)
-        val duration = PlaybackTimes.safeTimeMs(shiyiTimeC.toLong() * 1000)
-        val position = PlaybackTimes.safeTimeMs(videoView.currentPosition)
-        vm.updateTimeshift { it.copy(duration = duration, position = position, isBackState = true) }
+        val duration = PlaybackTimes.safeTimeMs(LiveEpgParser.catchupDurationSeconds(epg).toLong() * 1000)
+        val elapsed = PlaybackTimes.safeTimeMs(videoView.currentPosition)
+        vm.updateTimeshift { it.copy(duration = duration, position = elapsed, isShiyi = true, isBackState = true) }
+        vm.setLookBackIndex(position)
         vm.updateOverlay { it.copy(visible = true) }
         overlay.startTimeshiftTicker()
         overlay.scheduleOverlayHide()
+        return true
     }
 
-    fun backToLiveFromEpg() {
-        val item = vm.state.value.channelList.playingChannel ?: return
-        val videoView = host.videoView() ?: return
+    fun backToLiveFromEpg(): Boolean {
+        val item = vm.state.value.channelList.playingChannel ?: return false
+        val videoView = host.videoView() ?: return false
+        val url = item.urlAt(vm.currentSourceIndex())
+        if (url.isBlank()) return false
         overlay.stopTimeshiftTicker()
         host.releasePlayerKernel()
-        vm.updateTimeshift { it.copy(isShiyi = false, isBackState = false) }
+        vm.finishCatchup()
         vm.updateOverlay { it.copy(visible = false) }
-        videoView.setUrl(item.urlAt(vm.currentSourceIndex()), host.liveChannelHeader())
+        videoView.setUrl(url, host.liveChannelHeader())
         videoView.start()
+        return true
     }
 
     private fun currentChannelHasCatchup(): Boolean {

@@ -97,6 +97,11 @@ class DanmakuApi {
 
         fun hasSearchApi(): Boolean = subscriptionApi() != null
 
+        fun episodeIndex(label: String): String {
+            val number = DanmuMatch.number(label)
+            return if (number >= 0 && !DanmuMatch.isSpecial(label)) number.toString() else label
+        }
+
         private fun subscriptionApi(): String? {
             val value = env.configApi().trim()
             if (value.isEmpty() || '\n' in value || '\r' in value) return null

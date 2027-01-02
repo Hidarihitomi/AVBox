@@ -52,8 +52,6 @@ import com.github.avbox.shared.ui.resources.window_minimize
 import com.github.avbox.shared.ui.resources.window_restore
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Frame
-import java.awt.Rectangle
-import java.awt.Toolkit
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 
@@ -88,6 +86,14 @@ fun FrameWindowScope.DesktopWindowFrame(
     DisposableEffect(window) {
         applyMaximizedBounds(window)
         val listener = object : ComponentAdapter() {
+            private var monitor = window.graphicsConfiguration
+
+            override fun componentMoved(event: ComponentEvent) {
+                if (monitor == window.graphicsConfiguration) return
+                monitor = window.graphicsConfiguration
+                applyMaximizedBounds(window)
+            }
+
             override fun componentResized(event: ComponentEvent) {
                 val next = window.extendedState and Frame.MAXIMIZED_BOTH != 0
                 if (maximized != next) {
@@ -130,14 +136,7 @@ fun FrameWindowScope.DesktopWindowFrame(
 
 private fun applyMaximizedBounds(window: Frame) {
     val configuration = window.graphicsConfiguration ?: return
-    val insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration)
-    val bounds = configuration.bounds
-    window.maximizedBounds = Rectangle(
-        bounds.x + insets.left,
-        bounds.y + insets.top,
-        bounds.width - insets.left - insets.right,
-        bounds.height - insets.top - insets.bottom,
-    )
+    window.maximizedBounds = DesktopWindowGeometry.workArea(configuration)
 }
 
 @Composable

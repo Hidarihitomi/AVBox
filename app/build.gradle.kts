@@ -107,6 +107,10 @@ androidComponents {
     }
 }
 
+// Build the pinned Media3 renderer extension from upstream source, not a checked-in binary.
+extra["replayBootClasspath"] = files(androidComponents.sdkComponents.bootClasspath)
+apply(from = rootProject.file("gradle/media3-replay.gradle.kts"))
+
 dependencies {
     api(fileTree("libs") { include("*.jar", "*.aar") })
 
@@ -131,7 +135,6 @@ dependencies {
     }
     implementation(libs.mmkv)
 
-    implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.exoplayer.rtsp)

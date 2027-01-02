@@ -85,7 +85,15 @@ internal fun CouiPosterTheme(
             LocalDefaultControlAccent provides (system ?: LocalDefaultControlAccent.current),
             LocalThemeAccent provides (if (LocalThemeAccent.current == null) null else accent),
         ) {
-            MaterialTheme(colorScheme = controlColorScheme(colorScheme), content = content)
+            val controls = controlColorScheme(colorScheme)
+            // Poster surfaces stay local, but M3 tonal elevation must use the user's
+            // control accent too. Pure-black mode deliberately disables that tint.
+            MaterialTheme(
+                colorScheme = controls.copy(
+                    surfaceTint = if (dark && config.pureBlack) androidx.compose.ui.graphics.Color.Black else controls.primary,
+                ),
+                content = content,
+            )
         }
     }
 }

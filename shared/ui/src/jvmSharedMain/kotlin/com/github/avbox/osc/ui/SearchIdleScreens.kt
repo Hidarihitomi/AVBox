@@ -212,7 +212,7 @@ private fun HotSearchRanking(words: List<String>, onSearch: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth < 300.dp * LocalDensity.current.fontScale) 1 else 2
         Column {
-            words.chunked(columns).forEachIndexed { rowIndex, row ->
+            words.take(10).chunked(columns).forEachIndexed { rowIndex, row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEachIndexed { index, word ->
                         val rank = rowIndex * columns + index + 1

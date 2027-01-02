@@ -177,23 +177,34 @@ object WatchProgressStore {
         }
     }
 
-    @JvmStatic
-    fun clearOwner(owner: String?) {
-        if (owner.isNullOrEmpty()) return
-        val cid = CurrentSubscription.cid()
-        submit {
-            MergedWatchState.remove(cid, owner)
-            clearOwnerNow(owner)
+    internal suspend fun clearOwnersNow(cid: String, owners: Set<String>) {
+        if (owners.isEmpty()) return
+        val cleared = mutableSetOf<String>()
+        for (owner in owners) {
+            val key = WatchProgressIndex.keyOf(owner)
+            cleared.addAll(WatchProgressIndex.decode(KV.get(key, ""))?.eps.orEmpty())
+            KV.delete(key)
+            lastDurations.remove(owner)
         }
-    }
-
-    internal suspend fun clearOwnerNow(owner: String) {
-        val cleared = clearTitleLocked(owner)
-        discard(cleared)
-        PlaybackPorts.ports?.discardStartedContentOf(listOf(owner))
-        if (cleared.isNotEmpty()) PlaybackPorts.ports?.onProgressKeysCleared(cleared)
-        PlaybackProgress.forget(owner)
-        EpisodeTotals.remove(owner)
+        synchronized(bindings) {
+            bindings.entries.removeIf { (key, bound) ->
+                val remove = bound.cid == cid && ownerOf(bound.vod) in owners
+                if (remove) cleared.add(key) else cleared.remove(key)
+                remove
+            }
+        }
+        if (cleared.isNotEmpty()) {
+            for (key in KV.keys(WatchProgressIndex.KEY_PREFIX)) {
+                WatchProgressIndex.decode(KV.get(key, ""))?.eps?.forEach { cleared.remove(it) }
+                if (cleared.isEmpty()) break
+            }
+        }
+        synchronized(indexLock) { cleared.forEach { discardedKeys.add(md5(it)) } }
+        PlaybackProgress.forgetOwners(owners)
+        EpisodeTotals.removeOwners(owners)
+        PlaybackPorts.ports?.discardStartedContentOf(owners.toList())
+        if (cleared.isNotEmpty()) PlaybackPorts.ports?.onProgressKeysCleared(cleared.toList())
+        cleared.forEach { cache.delete(md5(it), 0L) }
     }
 
     @JvmStatic
@@ -202,56 +213,8 @@ object WatchProgressStore {
         synchronized(indexLock) { discardedKeys.remove(md5(progressKey)) }
     }
 
-    private fun discard(progressKeys: List<String>) {
-        if (progressKeys.isEmpty()) return
-        synchronized(indexLock) { progressKeys.forEach { discardedKeys.add(md5(it)) } }
-    }
-
-    private fun discardHashed(cacheKeys: List<String>) {
-        if (cacheKeys.isEmpty()) return
-        synchronized(indexLock) { discardedKeys.addAll(cacheKeys) }
-    }
-
     private fun isDiscarded(progressKey: String): Boolean =
         synchronized(indexLock) { discardedKeys.contains(md5(progressKey)) }
-
-    @JvmStatic
-    fun clearAll() {
-        submit {
-            var titles = 0
-            val owners = ArrayList<String>()
-            val keys = ArrayList<String>()
-            val indexKeys = KV.keys(WatchProgressIndex.KEY_PREFIX).toList()
-            for (indexKey in indexKeys) {
-                titles++
-                val owner = WatchProgressIndex.ownerOf(indexKey)
-                owners.add(owner)
-                keys.addAll(clearTitleLocked(owner))
-            }
-            discard(keys)
-            PlaybackPorts.ports?.discardStartedContentOf(owners)
-            if (keys.isNotEmpty()) PlaybackPorts.ports?.onProgressKeysCleared(keys)
-            val stale = cache.clearAllProgress()
-            discardHashed(stale)
-            AppLog.i("echo-progress clear-all titles=" + titles + " eps=" + keys.size + " stale=" + stale.size)
-            PlaybackProgress.forgetAll()
-            EpisodeTotals.removeAll()
-        }
-    }
-
-    private fun takeTitleLocked(owner: String): List<String> {
-        val indexKey = WatchProgressIndex.keyOf(owner)
-        val eps = WatchProgressIndex.decode(KV.get(indexKey, ""))?.eps.orEmpty()
-        eps.forEach { discardedKeys.add(md5(it)) }
-        KV.delete(indexKey)
-        return eps
-    }
-
-    private suspend fun clearTitleLocked(owner: String): List<String> {
-        val eps = synchronized(indexLock) { takeTitleLocked(owner) }
-        eps.forEach { cache.delete(md5(it), 0L) }
-        return eps
-    }
 
     private fun indexEpisodeLocked(owner: String, ep: String): Boolean = synchronized(indexLock) {
         if (discardedKeys.contains(md5(ep))) {

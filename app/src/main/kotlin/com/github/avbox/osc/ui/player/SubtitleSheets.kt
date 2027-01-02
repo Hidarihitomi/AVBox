@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
@@ -47,6 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val styleSavedText by rememberUpdatedState(androidStringResource(R.string.toast_subtitle_style_ok))
     val exo = sheet.exoInternal
     val settings = sheet.settings()
     val actions = sheet.actions
@@ -166,7 +169,7 @@ fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
                                 } else {
                                     sheet.onSelectStyle(0)
                                     dismiss()
-                                    PlatformToast.show(context.getString(R.string.toast_subtitle_style_ok))
+                                    PlatformToast.show(styleSavedText)
                                 }
                             },
                             modifier = Modifier.width(playerDim(PlayerDims.VS_140)),
@@ -186,7 +189,7 @@ fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
                                 } else {
                                     sheet.onSelectStyle(1)
                                     dismiss()
-                                    PlatformToast.show(context.getString(R.string.toast_subtitle_style_ok))
+                                    PlatformToast.show(styleSavedText)
                                 }
                             },
                             modifier = Modifier.width(playerDim(PlayerDims.VS_140)),
@@ -254,7 +257,8 @@ fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
 
 @Composable
 fun SubtitleSearchSheet(sheet: SubtitleSearchSheetState, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val emptyInputText by rememberUpdatedState(androidStringResource(R.string.toast_input_empty))
+    val notFoundText by rememberUpdatedState(androidStringResource(R.string.toast_subtitle_not_found))
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val viewModel: SubtitleViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     var word by remember { mutableStateOf("") }
@@ -271,7 +275,7 @@ fun SubtitleSearchSheet(sheet: SubtitleSearchSheetState, onDismiss: () -> Unit) 
     val search: (String) -> Unit = { raw ->
         val w = raw.trim()
         if (w.isEmpty()) {
-            PlatformToast.show(context.getString(R.string.toast_input_empty))
+            PlatformToast.show(emptyInputText)
         } else {
             mode = "search"
             release = null
@@ -291,7 +295,7 @@ fun SubtitleSearchSheet(sheet: SubtitleSearchSheetState, onDismiss: () -> Unit) 
                     val result = data
                     val list = result?.subtitleList
                     if (result == null || list == null) {
-                        PlatformToast.show(context.getString(R.string.toast_subtitle_not_found))
+                        PlatformToast.show(notFoundText)
                         return@post
                     }
                     if (list.isNotEmpty()) {

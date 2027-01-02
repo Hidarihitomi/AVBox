@@ -2,6 +2,7 @@ package com.github.avbox.desktop
 
 import com.sun.jna.Library
 import com.sun.jna.Native
+import com.sun.jna.Platform
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 
@@ -12,9 +13,11 @@ internal object DesktopNetSpeed {
         fun FreeMibTable(table: Pointer)
     }
 
-    private val api: IpHlpApi? = runCatching {
-        Native.load("iphlpapi", IpHlpApi::class.java)
-    }.getOrNull()
+    private val api: IpHlpApi? = if (Platform.isWindows()) {
+        runCatching { Native.load("iphlpapi", IpHlpApi::class.java) }.getOrNull()
+    } else {
+        null
+    }
 
     private var lastTotal = -1L
 

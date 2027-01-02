@@ -311,7 +311,7 @@ internal object DesktopPlayer {
 
     fun skipEndText(): String = session?.skipEndText().orEmpty()
 
-    fun isSubtitlePanelOpen(): Boolean = ui.subtitlePanel.open || ui.subtitlePanel.sheetOpen
+    fun isSubtitlePanelOpen(): Boolean = ui.subtitlePanel.visible
 
     fun closeSubtitlePanel() {
         val panel = ui.subtitlePanel

@@ -391,7 +391,6 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
     val playIndex = info.playIndex
     val qualityOptions = state.qualityOptions
     val qualitySelected = state.qualitySelected
-    val accent = controlAccent()
 
     val groupCount = when {
         episodes.size > 400 -> 120
@@ -425,6 +424,8 @@ fun EpisodeSheet(state: DetailUiState, host: DetailHost, slideFromEnd: Boolean, 
             Modifier.fillMaxHeight(SheetHeightFraction)
         },
     ) {
+        // The sheet host may live outside the forced-dark poster theme.
+        val accent = controlAccent()
         key(currentFlag, playIndex, episodes.size, info.reverseSort) {
             val initialIndex = playIndex.takeIf { it in episodes.indices } ?: 0
             val pagerState = rememberPagerState(initialPage = initialIndex / groupCount) {

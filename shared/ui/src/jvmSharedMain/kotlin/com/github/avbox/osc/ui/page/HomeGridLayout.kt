@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,7 +143,7 @@ fun HomeGridLayout(
 
     val partition = partitions.firstOrNull { it.sort.id == selectedSortId }
     val sort = partition?.sort ?: sorts.firstOrNull { it.id == selectedSortId }
-    val navStart = contentPadding.calculateStartPadding(LocalLayoutDirection.current)
+    val layoutDirection = LocalLayoutDirection.current
 
     val pullEnabled = onPullRefresh != null
     var pullProgress by remember(pullEnabled) { mutableStateOf(0f) }
@@ -151,7 +152,11 @@ fun HomeGridLayout(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = topPadding),
+                .padding(
+                    start = contentPadding.calculateStartPadding(layoutDirection),
+                    top = topPadding,
+                    end = contentPadding.calculateEndPadding(layoutDirection),
+                ),
         ) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             HomeSortTabRow(
@@ -160,7 +165,6 @@ fun HomeGridLayout(
                 onSelect = onSelectSort,
                 showFilter = sort?.filters?.isNotEmpty() == true,
                 onFilter = { filterOpen = true },
-                startInset = navStart,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             Crossfade(
@@ -178,7 +182,7 @@ fun HomeGridLayout(
             val videoKeys = remember(partitionVideos) { partitionVideos.uniqueLazyKeys { it.id.orEmpty() } }
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val gridColumns = WindowSize.gridColumns(
-                availableWidthDp = (maxWidth - 32.dp - navStart).value.toInt(),
+                availableWidthDp = (maxWidth - 32.dp).value.toInt(),
                 minColumns = 3,
             )
             LazyVerticalGrid(
@@ -194,7 +198,7 @@ fun HomeGridLayout(
                         onTrigger = { onPullRefresh?.invoke() },
                     ),
                 contentPadding = PaddingValues(
-                    start = 16.dp + navStart,
+                    start = 16.dp,
                     end = 16.dp,
                     top = HomeGridContentTopPadding,
                     bottom = 88.dp + contentPadding.calculateBottomPadding(),
@@ -376,7 +380,6 @@ private fun HomeSortTabRow(
     onSelect: (String) -> Unit,
     showFilter: Boolean,
     onFilter: () -> Unit,
-    startInset: Dp,
 ) {
     if (sorts.isEmpty()) {
         Spacer(modifier = Modifier.fillMaxWidth().height(HomeGridTabRowHeight))
@@ -386,8 +389,7 @@ private fun HomeSortTabRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(HomeGridTabRowHeight)
-            .padding(start = startInset),
+            .height(HomeGridTabRowHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HomeCategoryTabs(

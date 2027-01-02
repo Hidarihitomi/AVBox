@@ -163,8 +163,12 @@ internal class LivePlayViewModel : ViewModel() {
         updatePlayer { it.copy(playState = playState) }
     }
 
-    internal fun setFullscreen(full: Boolean) {
-        updateFrame { it.copy(fullScreen = full) }
+    internal fun setFullscreen(full: Boolean, awaitingRotation: Boolean = false) {
+        updateFrame { it.copy(fullScreen = full, rotating = awaitingRotation) }
+    }
+
+    internal fun finishCatchup() {
+        _state.update { it.copy(epg = it.epg.copy(lookBackIndex = -1), timeshift = LiveTimeshiftUi()) }
     }
 
     internal fun setRotating(rotating: Boolean) {
@@ -233,7 +237,13 @@ internal class LivePlayViewModel : ViewModel() {
     }
 
     internal fun setPlayingChannel(item: LiveChannelItem?) {
-        updateChannelList { it.copy(playingChannel = item) }
+        // Only a channel change starts a fresh retry budget; line changes use updateSourceIndex.
+        _state.update {
+            it.copy(
+                channelList = it.channelList.copy(playingChannel = item),
+                player = it.player.copy(sourceSwitchAttempts = 0),
+            )
+        }
     }
 
     internal fun setTappedGroupIndex(index: Int) {

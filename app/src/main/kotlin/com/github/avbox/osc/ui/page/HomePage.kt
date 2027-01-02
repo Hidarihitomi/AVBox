@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -127,7 +128,7 @@ fun HomePage(
     vm: HomeViewModel,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    val navStart = contentPadding.calculateStartPadding(LocalLayoutDirection.current)
+    val layoutDirection = LocalLayoutDirection.current
     val navBottom = contentPadding.calculateBottomPadding()
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val context = LocalContext.current
@@ -195,8 +196,11 @@ fun HomePage(
 
     CouiPosterTheme(homeScheme, darkTheme) {
         CouiTopBarScaffold(
+            modifier = Modifier.padding(
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                end = contentPadding.calculateEndPadding(layoutDirection),
+            ),
             collapseEnabled = false,
-            topBarStartInset = navStart,
             topScrimEnabled = homeLayout != HomeLayout.Horizontal,
             containerColor = backdropContainer,
             titleContent = {
@@ -294,7 +298,7 @@ fun HomePage(
                                 sortLoadFailed = sortLoadFailed,
                                 sourceKey = sourceKey,
                                 topPadding = topPad,
-                                contentPadding = contentPadding,
+                                contentPadding = PaddingValues(bottom = navBottom),
                                 onCardClick = { video -> handleCardClick(vm, video, context) },
                                 onCardLongClick = { video -> vodMenu.show(video) },
                                 onSelectSort = { vm.ensureLoaded(it) },
@@ -328,11 +332,7 @@ fun HomePage(
                             state = pullState,
                             onRefresh = { vm.reload() },
                         ),
-                    contentPadding = PaddingValues(
-                        start = 0.dp,
-                        top = 0.dp,
-                        bottom = 88.dp + navBottom,
-                    ),
+                    contentPadding = PaddingValues(bottom = 88.dp + navBottom),
                 ) {
                     item(key = "hero") {
                         when {
@@ -385,7 +385,6 @@ fun HomePage(
                         HomeCategoryChips(
                             sorts = sorts,
                             onOpenSort = { sort -> PartitionListActivity.startForPartition(context, sort) },
-                            modifier = Modifier.padding(start = navStart),
                         )
                     }
                     if (rec.state != HomePartitionState.Empty &&
@@ -401,7 +400,6 @@ fun HomePage(
                                     onLoadMore = {},
                                     onCardClick = { video -> handleCardClick(vm, video, context) },
                                     onCardLongClick = { video -> vodMenu.show(video) },
-                                    modifier = Modifier.padding(start = navStart),
                                 )
                             }
                         }
@@ -415,9 +413,7 @@ fun HomePage(
                                 retryText = stringResource(Res.string.common_retry),
                                 errorIconRes = Res.drawable.ic_warning,
                                 onRetry = { vm.retrySort() },
-                                modifier = Modifier
-                                    .fillParentMaxWidth()
-                                    .padding(start = navStart),
+                                modifier = Modifier.fillParentMaxWidth(),
                             )
                         }
                     }
@@ -434,7 +430,6 @@ fun HomePage(
                                     PartitionListActivity.startForPartition(context, p.sort)
                                 },
                                 onRetry = { vm.retryPartition(p) },
-                                modifier = Modifier.padding(start = navStart),
                             )
                         }
                     }
@@ -498,7 +493,12 @@ fun HomePage(
                     ruleContent = {
                         if (searchSources.sources.isNotEmpty()) {
                             key(searchSources.apiUrl) {
-                                SearchSiteRuleEditor(searchSources, vm::addSearchRule, vm::removeSearchRule)
+                                SearchSiteRuleEditor(
+                                    rules = searchSources.matches.keys.toList(),
+                                    allSitesSelected = searchSources.pickedKeys.size == searchSources.sources.size,
+                                    onAdd = vm::addSearchRule,
+                                    onRemove = vm::removeSearchRule,
+                                )
                             }
                         }
                     },

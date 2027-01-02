@@ -3,8 +3,11 @@ package com.github.avbox.osc.data
 import com.github.avbox.osc.bean.VodInfo
 import com.github.avbox.osc.data.settings.SearchSettingsStore
 import com.github.avbox.osc.data.settings.UiSettingsStore
-import com.github.avbox.osc.util.HistoryMerge
+import com.github.avbox.osc.event.UiChange
+import com.github.avbox.osc.event.UiEvents
 import com.github.avbox.osc.util.AppLog
+import com.github.avbox.osc.util.HistoryMerge
+import com.github.avbox.osc.util.VodKeys
 import com.google.gson.ExclusionStrategy
 import com.google.gson.FieldAttributes
 import com.google.gson.Gson
@@ -34,11 +37,27 @@ interface HistoryRepository {
 
     suspend fun touchVodRecord(sourceKey: String, vodId: String): Boolean
 
-    suspend fun deleteVodRecord(sourceKey: String?, vodInfo: VodInfo)
+    suspend fun deleteVodRecords(cid: String, items: List<VodInfo>, onRemoved: (HistoryRemoval) -> Unit)
 
-    suspend fun deleteVodRecordAll()
+    suspend fun deleteVodRecordAll(cid: String, onRemoved: (HistoryRemoval) -> Unit)
 
     suspend fun bindEmptyCid(cid: String?)
+}
+
+class HistoryRemoval internal constructor(
+    private val removed: List<HistoryOwner>,
+    private val remaining: List<HistoryOwner>,
+) {
+    val owners: Set<String> = unreferencedKeys(VodKeys::of)
+
+    fun unreferencedKeys(keyOf: (String?, String?) -> String): Set<String> {
+        val keys = removed.mapNotNullTo(mutableSetOf()) {
+            if (it.sourceKey.isNullOrEmpty() || it.vodId.isNullOrEmpty()) null else keyOf(it.sourceKey, it.vodId)
+        }
+        keys.remove("")
+        remaining.forEach { keys.remove(keyOf(it.sourceKey, it.vodId)) }
+        return keys
+    }
 }
 
 internal class RoomHistoryRepository(
@@ -137,14 +156,16 @@ internal class RoomHistoryRepository(
     override suspend fun insertVodRecord(sourceKey: String, vodInfo: VodInfo) {
         if (UiSettingsStore.current.incognito) return
         val cid = CurrentSubscription.cid()
-        val dao = records()
-        val record = dao.getVodRecord(cid, sourceKey, vodInfo.id) ?: VodRecord()
-        record.cid = cid
-        record.sourceKey = sourceKey
-        record.vodId = vodInfo.id
-        record.updateTime = System.currentTimeMillis()
-        record.dataJson = vodInfoGson().toJson(vodInfo)
-        dao.insert(record)
+        WatchProgressStore.submitAndAwait {
+            val dao = records()
+            val record = dao.getVodRecord(cid, sourceKey, vodInfo.id) ?: VodRecord()
+            record.cid = cid
+            record.sourceKey = sourceKey
+            record.vodId = vodInfo.id
+            record.updateTime = System.currentTimeMillis()
+            record.dataJson = vodInfoGson().toJson(vodInfo)
+            dao.insert(record)
+        }
     }
 
     override suspend fun touchVodRecord(sourceKey: String, vodId: String): Boolean {
@@ -152,35 +173,48 @@ internal class RoomHistoryRepository(
         return records().touch(CurrentSubscription.cid(), sourceKey, vodId, System.currentTimeMillis()) > 0
     }
 
-    override suspend fun deleteVodRecord(sourceKey: String?, vodInfo: VodInfo) {
-        val dao = records()
-        val cid = CurrentSubscription.cid()
+    override suspend fun deleteVodRecords(cid: String, items: List<VodInfo>, onRemoved: (HistoryRemoval) -> Unit) {
+        if (items.isEmpty()) return
+        val merge = SearchSettingsStore.current.historyMerge
         WatchProgressStore.submitAndAwait {
-            val rows = if (SearchSettingsStore.current.historyMerge) {
+            val dao = records()
+            val rows = if (merge) {
+                val selected = items.mapTo(hashSetOf()) { it.sourceKey to it.id }
                 dao.getAll(cid, Int.MAX_VALUE).filter { row ->
-                    (row.sourceKey == sourceKey && row.vodId == vodInfo.id) ||
-                        parseRecord(row)?.let { HistoryMerge.isSameTitle(vodInfo.name, it.name) } == true
+                    (row.sourceKey to row.vodId) in selected || parseRecord(row)?.let { record ->
+                        items.any { HistoryMerge.isSameTitle(it.name, record.name) }
+                    } == true
                 }
-            } else listOfNotNull(dao.getVodRecord(cid, sourceKey, vodInfo.id))
-            rows.forEach { row ->
-                dao.delete(row)
-                val owner = row.sourceKey.orEmpty() + "|" + row.vodId.orEmpty()
-                MergedWatchState.remove(cid, owner)
-                WatchProgressStore.clearOwnerNow(owner)
+            } else {
+                items.mapNotNull { dao.getVodRecord(cid, it.sourceKey, it.id) }
             }
+            val removed = rows.filter { dao.delete(it) > 0 }.map { HistoryOwner(cid, it.sourceKey, it.vodId) }
+            if (removed.isEmpty()) return@submitAndAwait
+            val remaining = dao.getOwners()
+            val local = HistoryRemoval(removed, remaining.filter { it.cid == cid })
+            local.owners.forEach { MergedWatchState.remove(cid, it) }
+            finishRemoval(cid, HistoryRemoval(removed, remaining), onRemoved)
         }
     }
 
-    override suspend fun deleteVodRecordAll() {
-        val cid = CurrentSubscription.cid()
+    override suspend fun deleteVodRecordAll(cid: String, onRemoved: (HistoryRemoval) -> Unit) {
         WatchProgressStore.submitAndAwait {
-            records().deleteAll(cid)
+            val dao = records()
+            val (removed, remaining) = dao.getOwners().partition { it.cid == cid }
+            dao.deleteAll(cid)
             MergedWatchState.clear(cid)
+            finishRemoval(cid, HistoryRemoval(removed, remaining), onRemoved)
         }
+    }
+
+    private suspend fun finishRemoval(cid: String, removal: HistoryRemoval, onRemoved: (HistoryRemoval) -> Unit) {
+        WatchProgressStore.clearOwnersNow(cid, removal.owners)
+        onRemoved(removal)
+        UiEvents.post(UiChange.HistoryChanged)
     }
 
     override suspend fun bindEmptyCid(cid: String?) {
         if (cid.isNullOrEmpty()) return
-        records().bindEmptyCid(cid)
+        WatchProgressStore.submitAndAwait { records().bindEmptyCid(cid) }
     }
 }

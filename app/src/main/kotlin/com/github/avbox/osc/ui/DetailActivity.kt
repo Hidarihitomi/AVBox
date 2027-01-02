@@ -171,6 +171,7 @@ class DetailActivity : BaseActivity(), PageHost {
 
     fun playbackFacts(): DetailPlaybackFacts = DetailPlaybackFacts(
         landscape = PlayerUtils.isLandscapeNow(this),
+        returnToPortrait = !isInMultiWindowMode && orientationPolicyValue() == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
     )
 
     private fun releasePlayContainer() {

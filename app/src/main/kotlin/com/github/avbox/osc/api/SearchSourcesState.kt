@@ -1,5 +1,6 @@
 package com.github.avbox.osc.api
 
+import com.github.avbox.osc.bean.SearchRuleResult
 import com.github.avbox.osc.bean.SourceBean
 import com.github.avbox.osc.data.settings.SearchSettingsStore
 import com.github.avbox.osc.data.settings.SearchSiteRules
@@ -22,8 +23,6 @@ object SearchSourcesState {
         val pickedKeys = manual + (matchedKeys - excluded)
     }
 
-    enum class RuleResult { Saved, NoMatch, Invalid, Duplicate, SourceChanged }
-
     private val _state = MutableStateFlow(build())
     val state: StateFlow<Ui> = _state.asStateFlow()
 
@@ -43,20 +42,20 @@ object SearchSourcesState {
         ))
     }
 
-    suspend fun addRule(input: String): RuleResult {
+    suspend fun addRule(input: String): SearchRuleResult {
         val pattern = input.trim()
         val before = state.value
-        if (pattern.isEmpty()) return RuleResult.Invalid
-        if (pattern in before.matches) return RuleResult.Duplicate
+        if (pattern.isEmpty()) return SearchRuleResult.Invalid
+        if (pattern in before.matches) return SearchRuleResult.Duplicate
         val keys = withContext(Dispatchers.Default) { matchSites(pattern, before.sources) }
-            ?: return RuleResult.Invalid
+            ?: return SearchRuleResult.Invalid
         return synchronized(this) {
             // Merge with any individual toggles made while matching in the background.
             val ui = state.value
-            if (ui.apiUrl != before.apiUrl || ui.sources !== before.sources) return RuleResult.SourceChanged
-            if (pattern in ui.matches) return RuleResult.Duplicate
-            if (!save(ui.copy(matches = ui.matches + (pattern to keys)))) return RuleResult.SourceChanged
-            if (keys.isEmpty()) RuleResult.NoMatch else RuleResult.Saved
+            if (ui.apiUrl != before.apiUrl || ui.sources !== before.sources) return SearchRuleResult.SourceChanged
+            if (pattern in ui.matches) return SearchRuleResult.Duplicate
+            if (!save(ui.copy(matches = ui.matches + (pattern to keys)))) return SearchRuleResult.SourceChanged
+            if (keys.isEmpty()) SearchRuleResult.NoMatch else SearchRuleResult.Saved
         }
     }
 

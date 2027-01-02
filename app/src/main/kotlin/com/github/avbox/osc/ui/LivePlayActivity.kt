@@ -69,6 +69,7 @@ class LivePlayActivity : BaseActivity() {
     private val handler = Handler(Looper.getMainLooper())
     @Volatile
     private var sourceSwitchJob: Job? = null
+    private var rotationFallback: Job? = null
     private val livePlayerManager = LivePlayerManager()
     private var exitingLivePlay = false
     private var nowday = Date()
@@ -308,6 +309,11 @@ class LivePlayActivity : BaseActivity() {
             }
             PlayState.ERROR, PlayState.COMPLETED -> {
                 overlay.hideSwitchChannelSnapshot()
+                if (state == PlayState.COMPLETED && vm.state.value.timeshift.isBackState) {
+                    vm.resetSourceSwitchAttempts()
+                    catchupController.backToLiveFromEpg()
+                    return
+                }
                 startSourceSwitchCountdown(CONNECT_TIMEOUT_SWITCH_DELAY)
             }
             PlayState.PREPARING, PlayState.BUFFERING -> {
@@ -319,13 +325,23 @@ class LivePlayActivity : BaseActivity() {
 
     fun applyFullscreen(full: Boolean) {
         if (fullScreen == full) return
-        vm.setRotating(full != (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE))
-        vm.setFullscreen(full)
-        requestedOrientation = if (full) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            orientationPolicyValue()
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val policy = if (full) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else orientationPolicyValue()
+        val awaitingRotation = !isInMultiWindowMode && when (policy) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> !landscape
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT -> landscape
+            else -> false
         }
+        rotationFallback?.cancel()
+        vm.setFullscreen(full, awaitingRotation)
+        if (awaitingRotation) {
+            rotationFallback = lifecycleScope.launch {
+                delay(1200L)
+                syncLandscapeNow()
+                vm.setRotating(false)
+            }
+        }
+        requestedOrientation = policy
         if (full) {
             vm.setOverlayVisible(true)
             overlay.scheduleOverlayHide()
@@ -351,6 +367,7 @@ class LivePlayActivity : BaseActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        rotationFallback?.cancel()
         vm.setRotating(false)
         syncLandscapeNow()
         applyStatusBarAppearance()
@@ -373,6 +390,7 @@ class LivePlayActivity : BaseActivity() {
         if (groupChannels == null || groupChannels.isEmpty() || liveChannelIndex < 0 || liveChannelIndex >= groupChannels.size) {
             return false
         }
+        cancelSourceSwitchCountdown()
         val showPreviousFrame = currentLiveChannelItem != null && kernelView?.isPlaying == true
         val previousLivePlayerType = livePlayerManager.livePlayerType
         if (!changeSource) {
@@ -449,10 +467,13 @@ class LivePlayActivity : BaseActivity() {
 
     private fun startSourceSwitchCountdown(delayMs: Long) {
         sourceSwitchJob?.cancel()
+        val channel = currentLiveChannelItem ?: return
+        val source = vm.currentSourceIndex()
         sourceSwitchJob = lifecycleScope.launch {
             delay(delayMs)
+            if (channel !== currentLiveChannelItem || source != vm.currentSourceIndex()) return@launch
             val attempts = vm.bumpSourceSwitchAttempts()
-            if (currentLiveChannelItem?.sourceNum == attempts) {
+            if (attempts >= channel.sourceNum) {
                 vm.resetSourceSwitchAttempts()
                 val next = nextChannel(if (LiveSettingsStore.current.channelReverse) -1 else 1)
                 playChannel(next[0], next[1], false)

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -45,9 +47,16 @@ fun CouiCapsuleButton(
     }
     val interaction = remember { MutableInteractionSource() }
     val enabledProgress = selectionProgress(enabled)
+    // Native COUI does not install the Material3 style adapter. Keep both families
+    // of Text/Icon in this slot on the same animated content color and text style.
+    // In particular, Primary's native foreground is white, not theme onAccent.
+    val contentColor = lerp(colors.disabledContent, colors.content, enabledProgress)
+    val textStyle = CouiButtonDefaults.textStyle()
     CompositionLocalProvider(
-        LocalCouiContentColor provides lerp(colors.disabledContent, colors.content, enabledProgress),
-        LocalCouiTextStyle provides CouiButtonDefaults.textStyle(),
+        LocalCouiContentColor provides contentColor,
+        LocalCouiTextStyle provides textStyle,
+        LocalContentColor provides contentColor,
+        LocalTextStyle provides textStyle,
     ) {
         Row(
             modifier = modifier

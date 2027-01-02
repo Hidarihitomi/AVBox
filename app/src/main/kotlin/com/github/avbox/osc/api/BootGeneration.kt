@@ -8,5 +8,7 @@ internal class BootGeneration {
 
     fun next(): Long = latest.incrementAndGet()
 
-    fun isLatest(generation: Long): Boolean = generation == latest.get()
+    fun current(): Long = latest.get()
+
+    fun isLatest(generation: Long): Boolean = generation == current()
 }

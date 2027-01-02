@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="app_name">AVBox</string>
+    <string name="track_language_mandarin">国语</string>
+    <string name="track_language_cantonese">粤语</string>
+    <string name="track_language_english">英语</string>
+    <string name="track_language_japanese">日语</string>
+    <string name="track_language_korean">韩语</string>
+    <string name="track_language_thai">泰语</string>
 </resources>

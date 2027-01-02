@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,8 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.github.avbox.osc.api.SearchSourcesState
-import com.github.avbox.osc.api.SearchSourcesState.RuleResult
+import com.github.avbox.osc.bean.SearchRuleResult
 import com.github.avbox.osc.ui.components.CouiCapsuleButton
 import com.github.avbox.shared.ui.resources.*
 import com.itos.coui.button.CouiButtonStyle
@@ -45,25 +45,27 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SearchSiteRuleEditor(
-    sites: SearchSourcesState.Ui,
-    onAdd: (String, (RuleResult) -> Unit) -> Unit,
+    rules: List<String>,
+    allSitesSelected: Boolean,
+    onAdd: (String, (SearchRuleResult) -> Unit) -> Unit,
     onRemove: (String) -> Unit,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
-    var result by remember { mutableStateOf<RuleResult?>(null) }
+    var result by remember { mutableStateOf<SearchRuleResult?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var editVersion by remember { mutableIntStateOf(0) }
     val colors = CouiPageDefaults.themeColors()
-    val rules = sites.matches.keys.toList()
     val scroll = rememberLazyListState()
     val submit: () -> Unit = {
         if (!saving && input.isNotBlank()) {
             val value = input
+            val submittedVersion = editVersion
             saving = true
             onAdd(value) { outcome ->
                 saving = false
-                if (input == value) {
+                if (editVersion == submittedVersion) {
                     result = outcome
-                    if (outcome == RuleResult.Saved || outcome == RuleResult.NoMatch) input = ""
+                    if (outcome == SearchRuleResult.Saved || outcome == SearchRuleResult.NoMatch) input = ""
                 }
             }
         }
@@ -74,8 +76,11 @@ internal fun SearchSiteRuleEditor(
                 modifier = Modifier.weight(1f).clip(CircleShape).background(colors.card),
                 value = input,
                 onValueChange = {
-                    input = it
-                    result = null
+                    if (input != it) {
+                        editVersion++
+                        input = it
+                        result = null
+                    }
                 },
                 placeholder = stringResource(Res.string.search_rule_hint),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -92,16 +97,16 @@ internal fun SearchSiteRuleEditor(
             }
         }
         val message = when (result) {
-            RuleResult.Invalid -> Res.string.search_rule_invalid
-            RuleResult.Duplicate -> Res.string.search_rule_duplicate
-            RuleResult.NoMatch -> Res.string.search_rule_no_match
-            RuleResult.SourceChanged -> Res.string.search_rule_changed
-            else -> if (rules.isEmpty() && sites.pickedKeys.size == sites.sources.size) Res.string.search_rule_all else null
+            SearchRuleResult.Invalid -> Res.string.search_rule_invalid
+            SearchRuleResult.Duplicate -> Res.string.search_rule_duplicate
+            SearchRuleResult.NoMatch -> Res.string.search_rule_no_match
+            SearchRuleResult.SourceChanged -> Res.string.search_rule_changed
+            else -> if (rules.isEmpty() && allSitesSelected) Res.string.search_rule_all else null
         }
         if (message != null) {
             Text(
                 text = stringResource(message), kind = CouiTextKind.ItemSummary,
-                color = if (result == RuleResult.Invalid) CouiTextFieldDefaults.underlinedColors().errorCounter else colors.summary,
+                color = if (result == SearchRuleResult.Invalid) CouiTextFieldDefaults.underlinedColors().errorCounter else colors.summary,
             )
         }
         if (rules.isNotEmpty()) {
@@ -115,7 +120,7 @@ internal fun SearchSiteRuleEditor(
                         Text(text = pattern, kind = CouiTextKind.ItemSummary, color = colors.title, maxLines = 1)
                         Box(
                             Modifier.size(38.dp).clip(CircleShape).clickable(role = Role.Button) {
-                                result = null
+                                if (result == SearchRuleResult.Duplicate && input.trim() == pattern) result = null
                                 onRemove(pattern)
                             },
                             contentAlignment = Alignment.Center,

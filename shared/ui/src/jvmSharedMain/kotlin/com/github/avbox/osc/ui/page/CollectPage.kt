@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import com.github.avbox.osc.ui.components.platformCombinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,7 +52,7 @@ fun CollectTab(
     items: List<CollectRowModel>,
     loading: Boolean,
     placementAnim: Boolean,
-    unavailableKeys: Set<String>,
+    unavailableIds: Set<Int>,
     columns: Int,
     listState: LazyGridState,
     editMode: Boolean,
@@ -108,7 +107,7 @@ fun CollectTab(
                             CollectCard(
                                 item = item,
                                 playedPercent = progressFor(item),
-                                unavailable = item.sourceKey?.let { unavailableKeys.contains(it) } == true,
+                                unavailable = item.id in unavailableIds,
                                 editMode = editMode,
                                 selected = item.id in selected,
                                 modifier = Modifier.animateItem(
@@ -149,7 +148,7 @@ private fun CollectCard(
 ) {
     Column(
         modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .platformCombinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .recordCardClickable(editMode, selected, onClick, onLongClick),
     ) {
         Box(
             modifier = Modifier

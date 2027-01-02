@@ -33,9 +33,14 @@ import kotlinx.coroutines.launch
 internal fun vodSubscribes(): List<SubscribeSource> =
     KV.get(KVKeys.SUBSCRIBE_LIST, ArrayList<String>()).map { parseSubscribe(it) }
 
-class ConfigManageViewModel(
+class ConfigManageViewModel internal constructor(
     private val tmdbClientFactory: () -> TmdbApi.TmdbClient,
+    private val applyVodSource: (String) -> Boolean,
+    private val applyLiveSource: (String) -> Unit,
 ) : ViewModel() {
+    constructor(tmdbClientFactory: () -> TmdbApi.TmdbClient) : this(
+        tmdbClientFactory, AppBootstrap::switchVodSubscription, ConfigRepository::switchLiveSource,
+    )
 
     private val _vodItems = MutableStateFlow(loadSubscribes(SubscribeMode.Vod))
     val isLiveApiLineMode: Boolean get() = ApiConfig.get().isLiveApiLineMode()
@@ -273,7 +278,7 @@ class ConfigManageViewModel(
 
     private fun switchToVod(item: SubscribeSource) {
         if (_activeUrl.value == item.url) return
-        val followLive = applyVodSource(item)
+        val followLive = applyVodSource(item.url)
         _activeUrl.value = item.url
         if (followLive) {
             _liveActiveUrl.value = ""
@@ -283,7 +288,7 @@ class ConfigManageViewModel(
 
     private fun switchToLive(item: SubscribeSource) {
         if (!_liveFollow.value && _liveActiveUrl.value == item.url) return
-        applyLiveSource(item)
+        applyLiveSource(item.url)
         _liveActiveUrl.value = item.url
         _liveFollow.value = false
     }
@@ -367,6 +372,7 @@ class ConfigManageViewModel(
 
     fun commitEdit(vod: Boolean, target: SubscribeSource, name: String, url: String) {
         if (url.isEmpty()) return
+        val switchAfterEdit = url != target.url && isInUse(target.url, vod)
         val mode = if (vod) SubscribeMode.Vod else SubscribeMode.Live
         val newValue = (name.ifEmpty { url }) + SUBSCRIBE_SPLIT + url
         val oldValue = _selected.value.firstOrNull { parseSubscribe(it).url == target.url }
@@ -374,23 +380,14 @@ class ConfigManageViewModel(
         if (vod) _vodItems.value = updated else _liveItems.value = updated
         if (oldValue != null) _selected.value = _selected.value - oldValue + newValue
         closeEdit()
-        val item = parseSubscribe(newValue)
-        if (vod) {
-            if (target.url == _activeUrl.value && url != _activeUrl.value) switchToVod(item)
-        } else if (!_liveFollow.value && target.url == _liveActiveUrl.value && url != _liveActiveUrl.value) {
-            switchToLive(item)
+        if (switchAfterEdit) {
+            val item = parseSubscribe(newValue)
+            if (vod) switchToVod(item) else switchToLive(item)
         }
     }
 
-    private fun applyVodSource(item: SubscribeSource): Boolean =
-        AppBootstrap.switchVodSubscription(item.url)
-
-    private fun applyLiveSource(item: SubscribeSource) {
-        ConfigRepository.switchLiveSource(item.url)
-    }
-
     private fun applyLiveFollowVod() {
-        ConfigRepository.switchLiveSource("")
+        applyLiveSource("")
     }
 
     private fun subscribeKeyOf(mode: SubscribeMode): String = when (mode) {

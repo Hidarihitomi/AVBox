@@ -63,6 +63,7 @@ fun SearchListResults(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .searchResultInsets()
             .clearFocusOnDrag(focusManager),
         contentPadding = PaddingValues(top = topPad - 4.dp, bottom = 12.dp),
     ) {

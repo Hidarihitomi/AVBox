@@ -91,8 +91,8 @@ internal class DanmuCandidates(private val request: DanmuMatch.Request) {
                 DanmuMatch.isSpecial(title) || DanmuMatch.isSpecial(request.episode) -> return@mapNotNull null
                 DanmuMatch.seasonOf(title)?.let { it != request.season } == true -> return@mapNotNull null
                 movie && request.number <= 0 -> when {
-                    "粤语" in request.episode -> if ("粤语" in title) 2 else 0
-                    "国语" in title || "普通话" in title -> 2
+                    "粤语" in request.episode -> if ("粤语" in title) 2 else 0 // i18n: keep
+                    "国语" in title || "普通话" in title -> 2 // i18n: keep
                     else -> 0
                 }
                 request.episode.isBlank() && items.length() == 1 -> 0

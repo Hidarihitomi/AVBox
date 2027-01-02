@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,7 +39,12 @@ import com.github.avbox.osc.ui.platform.screenHeightDp
 import com.github.avbox.osc.ui.platform.screenWidthDp
 import com.github.avbox.osc.ui.theme.DefaultPaletteStyle
 import com.github.avbox.osc.ui.theme.DefaultThemeConfig
+import com.github.avbox.osc.ui.theme.LocalDefaultControlAccent
+import com.github.avbox.osc.ui.theme.LocalThemeAccent
 import com.github.avbox.osc.ui.theme.LocalThemeConfig
+import com.github.avbox.osc.ui.theme.SharedControlsTheme
+import com.github.avbox.osc.ui.theme.defaultControlAccent
+import com.github.avbox.osc.ui.theme.resolveThemeAccent
 import com.github.avbox.osc.ui.theme.customScheme
 import com.github.avbox.osc.ui.theme.isDark
 import com.github.avbox.osc.util.KV
@@ -128,41 +134,53 @@ internal fun DesktopDetailPage(
             customScheme(argb, darkTheme, DefaultPaletteStyle)
         }
     } ?: MaterialTheme.colorScheme
-    MaterialTheme(colorScheme = colorScheme) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .testTag(DesktopTags.DETAIL_CONTENT),
-        ) {
-            if (flatHero) {
-                DetailFlatBackdrop(
-                    state = state,
-                    host = host,
-                    listState = listState,
-                    layerModifier = Modifier.layerBackdrop(pageBackdrop, backdropBounds, pauseBackdrop),
-                    onCurrentImage = { image ->
-                        scope.launch {
-                            val sample = withContext(Dispatchers.Default) {
-                                ImagePalette.sampleOf(image, luminanceRows)
+    val themeAccent = remember(themeConfig, darkTheme) {
+        resolveThemeAccent(themeConfig, darkTheme)
+    }
+    val presetAccent = remember(darkTheme) { defaultControlAccent(darkTheme) }
+    // Keep the poster's surface/text palette, but never use it as the user's
+    // control accent. A flat hero can also force dark while the app is light.
+    CompositionLocalProvider(
+        LocalThemeAccent provides themeAccent,
+        LocalDefaultControlAccent provides presetAccent,
+        LocalContentColor provides colorScheme.onSurface,
+    ) {
+        SharedControlsTheme(colorScheme) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .testTag(DesktopTags.DETAIL_CONTENT),
+            ) {
+                if (flatHero) {
+                    DetailFlatBackdrop(
+                        state = state,
+                        host = host,
+                        listState = listState,
+                        layerModifier = Modifier.layerBackdrop(pageBackdrop, backdropBounds, pauseBackdrop),
+                        onCurrentImage = { image ->
+                            scope.launch {
+                                val sample = withContext(Dispatchers.Default) {
+                                    ImagePalette.sampleOf(image, luminanceRows)
+                                }
+                                if (sample != null) {
+                                    if (sample.seedArgb != null && backdropSeed == null) backdropSeed = sample.seedArgb
+                                    heroTopLuminance = sample.topLuminance
+                                }
                             }
-                            if (sample != null) {
-                                if (sample.seedArgb != null && backdropSeed == null) backdropSeed = sample.seedArgb
-                                heroTopLuminance = sample.topLuminance
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
+                CompositionLocalProvider(LocalTopBarGlassBackdrop provides pageBackdrop) {
+                    DetailPage(
+                        state = state,
+                        host = host,
+                        listState = listState,
+                        topInset = TitleBarHeight,
+                    )
+                }
+                EpisodeSheet(state = state, host = host, slideFromEnd = true, showQuality = false)
             }
-            CompositionLocalProvider(LocalTopBarGlassBackdrop provides pageBackdrop) {
-                DetailPage(
-                    state = state,
-                    host = host,
-                    listState = listState,
-                    topInset = TitleBarHeight,
-                )
-            }
-            EpisodeSheet(state = state, host = host, slideFromEnd = true, showQuality = false)
         }
     }
 }

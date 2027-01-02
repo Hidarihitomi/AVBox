@@ -482,7 +482,7 @@ private fun DetailHeroInfoBlock(
             )
         }
         val playInteraction = remember { MutableInteractionSource() }
-        val playForeground = if (LocalThemeConfig.current.isDark(isSystemDarkTheme())) Color.White else Color.Black
+        val playForeground = MaterialTheme.colorScheme.onSurface
         Row(
             modifier = Modifier.widthIn(max = HeroPlayButtonMaxWidth).fillMaxWidth()
                 .padding(top = HeroActionSpacing)

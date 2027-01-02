@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.github.avbox.osc.player.effect.PictureEffectUnavailableReason
@@ -204,12 +207,17 @@ private fun PictureSlider(
     format: String,
     onValueChange: (Float) -> Unit,
 ) {
-    ParamsGroupHeader(labelRes, valueText = String.format(Locale.US, format, value))
+    val label = stringResource(labelRes)
+    val formatted = String.format(Locale.US, format, value)
+    ParamsGroupHeader(labelRes, valueText = formatted)
     PlayerParamsSlider(
         value = value,
         valueRange = range,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics {
+            contentDescription = label
+            stateDescription = formatted
+        },
     )
     Spacer(Modifier.height(playerDim(PlayerDims.VS_15)))
 }

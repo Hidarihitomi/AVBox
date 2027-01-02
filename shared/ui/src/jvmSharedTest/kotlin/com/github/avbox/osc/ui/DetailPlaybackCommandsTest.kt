@@ -7,8 +7,17 @@ import org.junit.Test
 class DetailPlaybackCommandsTest {
 
     @Test
-    fun exitFromLandscapeRotatesBack() {
+    fun freeOrientationDoesNotWaitForRotationEvenInLandscape() {
         val (full, rotating) = DetailPlaybackCommands.exitFullScreenState(DetailPlaybackFacts(landscape = true))
+        assertFalse(full)
+        assertFalse(rotating)
+    }
+
+    @Test
+    fun exitFromLandscapeRotatesBackWhenPortraitIsRequired() {
+        val (full, rotating) = DetailPlaybackCommands.exitFullScreenState(
+            DetailPlaybackFacts(landscape = true, returnToPortrait = true),
+        )
         assertFalse(full)
         assertTrue(rotating)
     }

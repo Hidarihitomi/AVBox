@@ -1,6 +1,21 @@
 package com.github.avbox.osc.ui.player
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.github.avbox.osc.player.core.PlayState
+import com.github.avbox.osc.ui.theme.LocalThemeAccent
+import com.github.avbox.osc.ui.theme.ThemeAccent
+import com.github.avbox.shared.ui.resources.Res
+import com.github.avbox.shared.ui.resources.common_pause
+import com.github.avbox.shared.ui.resources.common_play
+import org.jetbrains.compose.resources.stringResource
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
@@ -12,6 +27,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -70,9 +86,12 @@ class PlayerControlsAnimationWiringTest {
         override fun onBackClicked() = Unit
         override fun onLockClicked() = Unit
         override fun onParseSelected(position: Int) = Unit
-        override fun onSeekStarted() = Unit
-        override fun onSeekPreview(progress: Int) = Unit
-        override fun onSeekFinished(progress: Int) = Unit
+        var seekStarts = 0
+        val previews = mutableListOf<Int>()
+        val commits = mutableListOf<Int>()
+        override fun onSeekStarted() { seekStarts++ }
+        override fun onSeekPreview(progress: Int) { previews += progress }
+        override fun onSeekFinished(progress: Int) { commits += progress }
         override fun onSeekCancelled() = Unit
         override fun onSeekStep(dir: Int) = Unit
         override fun onSeekRelative(deltaMs: Long) = Unit
@@ -203,6 +222,52 @@ class PlayerControlsAnimationWiringTest {
     }
 
     @Test
+    @Config(qualifiers = "w860dp-h390dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun playPauseIconsStayWhiteAgainstVideoWithCustomAccent() {
+        val state = PlayerUiState().apply { updateControlsVisible(true) }
+        val actions = NoopActions()
+        lateinit var view: android.view.View
+        lateinit var label: String
+        rule.setContent {
+            view = LocalView.current
+            label = stringResource(if (state.playbackActive) Res.string.common_pause else Res.string.common_play)
+            CompositionLocalProvider(LocalThemeAccent provides ThemeAccent(Color.Magenta, Color.Black)) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    PlayerBottomBar(state, actions, Modifier.align(Alignment.BottomCenter))
+                }
+            }
+        }
+        for (mode in 0..2) for (play in listOf(PlayState.PAUSED, PlayState.PLAYING)) {
+            rule.runOnIdle {
+                state.updatePreviewMode(mode == 1)
+                state.updateInlineMode(mode == 2)
+                state.updatePlayState(play)
+            }
+            settle()
+            val button = rule.onNodeWithContentDescription(label)
+            val area = button.fetchSemanticsNode().boundsInRoot
+            rule.runOnIdle {
+                val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(image))
+                var white = 0
+                for (y in area.top.toInt() until area.bottom.toInt()) {
+                    for (x in area.left.toInt() until area.right.toInt()) {
+                        val pixel = image.getPixel(x, y)
+                        if (android.graphics.Color.red(pixel) > 210) {
+                            assertTrue("accent leaked: mode=$mode play=$play", android.graphics.Color.green(pixel) > 210)
+                            white++
+                        }
+                    }
+                }
+                assertTrue("missing icon: mode=$mode play=$play", white > 8)
+            }
+            button.performClick()
+        }
+        rule.runOnIdle { assertEquals(6, actions.playPause) }
+    }
+
+    @Test
     fun transportButtonStillFiresItsAction() {
         val state = PlayerUiState()
         val actions = NoopActions()
@@ -212,6 +277,33 @@ class PlayerControlsAnimationWiringTest {
         rule.onNodeWithTag(TRANSPORT_PLAY_PAUSE_TAG).performClick()
         rule.waitForIdle()
         assertEquals(1, actions.playPause)
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h1280dp-port-xxhdpi")
+    fun visibleBarLetsItsButtonsAndSeekDragHandleTouchBeforeTheGestureLayer() {
+        val state = PlayerUiState().apply {
+            updateControlsVisible(true)
+            updateDuration(120_000)
+        }
+        val actions = NoopActions()
+        val recorder = Recorder()
+        composeBottomOverlay(state, actions, recorder)
+        settle()
+        rule.onNodeWithTag(TRANSPORT_PLAY_PAUSE_TAG).performTouchInput {
+            down(center)
+            up()
+        }
+        rule.onNodeWithTag(PLAYER_SEEK_BAR_TAG).performTouchInput {
+            swipe(Offset(width * 0.2f, centerY), Offset(width * 0.8f, centerY))
+        }
+        settle()
+        assertEquals(1, actions.playPause)
+        assertEquals(1, actions.seekStarts)
+        assertTrue(actions.previews.size > 1)
+        assertTrue(actions.commits.single() in 700..900)
+        assertEquals(actions.previews.last(), actions.commits.single())
+        assertTrue(recorder.calls.isEmpty())
     }
 
     @Test

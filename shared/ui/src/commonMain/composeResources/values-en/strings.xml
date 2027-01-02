@@ -400,7 +400,7 @@
     <string name="history_clear">Clear history</string>
     <string name="history_empty">No history</string>
     <string name="history_incognito">Incognito: watch history hidden</string>
-    <string name="history_clear_message">This will delete all watch history and cannot be undone</string>
+    <string name="history_clear_message">This will delete all watch history for the current subscription. This cannot be undone.</string>
     <string name="history_delete_title">Delete record</string>
     <string name="history_delete_message">Delete the watch record for “%1$s”?</string>
     <string name="history_delete_selected_message">Delete %1$d selected watch records?</string>

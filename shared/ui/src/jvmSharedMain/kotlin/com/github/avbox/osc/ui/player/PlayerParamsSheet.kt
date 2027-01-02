@@ -1,10 +1,21 @@
 package com.github.avbox.osc.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.ui.theme.cardContainer
-
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -53,55 +64,91 @@ fun PlayerParamsSheet(
         onDismissRequest = onDismiss,
         slideFromEnd = slideFromEnd,
         title = stringResource(Res.string.player_menu_more),
-        containerColor = MaterialTheme.colorScheme.cardContainer.copy(alpha = 0.92f),
+        // This panel covers live video and white player chrome, not a blurred page.
+        containerColor = MaterialTheme.colorScheme.cardContainer,
+        isScrollable = false,
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = playerDim(PlayerDims.VS_30),
-                    end = playerDim(PlayerDims.VS_30),
-                    bottom = playerDim(PlayerDims.VS_30),
-                ),
+        // End drawers already apply safe drawing insets around both header and content.
+        val insets = if (slideFromEnd) Modifier else Modifier.windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+        )
+        val margin = playerDim(PlayerDims.VS_30).coerceIn(12.dp, 24.dp)
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().then(insets).padding(horizontal = margin),
         ) {
-            if (sheet.picture != null) {
-                PlayerParamsTabs(tab, onTabSelected)
-                Spacer(Modifier.height(playerDim(PlayerDims.VS_30)))
-            }
-            when (tab) {
-                ParamsTab.Playback -> PlaybackParams(sheet, decodeChoice, osdVisible, onToggleOsd, onDismiss)
-                ParamsTab.Picture -> sheet.picture?.let { PictureParams(it) }
+            val playbackScroll = rememberScrollState()
+            val pictureScroll = rememberScrollState()
+            val currentTab = if (sheet.picture == null) ParamsTab.Playback else tab
+            val showTabs = sheet.picture != null
+            // Never let the fixed controls consume the whole viewport in a short split window.
+            val pinTabs = showTabs && maxHeight >= 192.dp
+            val pinActions = slideFromEnd && currentTab == ParamsTab.Playback && maxHeight >= 224.dp &&
+                (sheet.onSearchDanmu == null || maxWidth >= 280.dp)
+            val compact = slideFromEnd && maxWidth >= 280.dp
+            val scroll = if (currentTab == ParamsTab.Playback) playbackScroll else pictureScroll
+            Column(Modifier.fillMaxWidth()) {
+                if (pinTabs) {
+                    PlayerParamsTabs(currentTab, onTabSelected)
+                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                }
+                Column(Modifier.weight(1f, fill = slideFromEnd).fillMaxWidth().verticalScroll(scroll)) {
+                    if (showTabs && !pinTabs) {
+                        PlayerParamsTabs(currentTab, onTabSelected)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    when (currentTab) {
+                        ParamsTab.Playback -> {
+                            PlaybackParams(sheet, decodeChoice, compact)
+                            if (!pinActions) PlaybackActions(sheet, osdVisible, onToggleOsd, onDismiss, compact)
+                        }
+                        ParamsTab.Picture -> sheet.picture?.let { PictureParams(it) }
+                    }
+                    if (!pinActions) Spacer(Modifier.height(margin))
+                }
+                if (pinActions) {
+                    PlaybackActions(sheet, osdVisible, onToggleOsd, onDismiss, compact)
+                    Spacer(Modifier.height(12.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PlaybackParams(
+private fun PlaybackParams(sheet: ParamsSheetState, decodeChoice: ParamsChoice, compact: Boolean) {
+    ParamsChoiceGroup(Res.string.player_params_player, sheet.player, Res.drawable.player_ic_params_player, compact)
+    ParamsGroupDivider(compact)
+    ParamsChoiceGroup(Res.string.settings_play_decode, decodeChoice, Res.drawable.player_ic_params_decode, compact)
+    ParamsGroupDivider(compact)
+    ParamsSliderGroup(Res.string.player_params_speed, sheet.speed, Res.drawable.player_ic_params_speed)
+    ParamsGroupDivider(compact)
+    ParamsChoiceGroup(Res.string.live_group_scale, sheet.scale, Res.drawable.player_ic_params_scale, inline = false)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaybackActions(
     sheet: ParamsSheetState,
-    decodeChoice: ParamsChoice,
     osdVisible: Boolean,
     onToggleOsd: () -> Unit,
     onDismiss: () -> Unit,
+    compact: Boolean,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        ParamsChoiceGroup(Res.string.player_params_player, sheet.player, Res.drawable.player_ic_params_player)
-        ParamsGroupDivider()
-        ParamsChoiceGroup(Res.string.settings_play_decode, decodeChoice, Res.drawable.player_ic_params_decode)
-        ParamsGroupDivider()
-        ParamsSliderGroup(Res.string.player_params_speed, sheet.speed, Res.drawable.player_ic_params_speed)
-        ParamsGroupDivider()
-        ParamsChoiceGroup(Res.string.live_group_scale, sheet.scale, Res.drawable.player_ic_params_scale)
-        ParamsGroupDivider()
+    ParamsGroupDivider(compact)
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        maxItemsInEachRow = if (compact) 2 else 1,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         SheetButton(
             text = stringResource(Res.string.player_info),
             iconRes = Res.drawable.ic_settings_about,
             selected = osdVisible,
             onClick = onToggleOsd,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f).heightIn(min = 40.dp),
         )
         sheet.onSearchDanmu?.let { onSearch ->
-            Spacer(Modifier.height(playerDim(PlayerDims.VS_30)))
             val dismissThen = LocalSheetDismissThen.current
             SheetButton(
                 text = stringResource(Res.string.player_menu_search_danmu),
@@ -112,7 +159,7 @@ private fun PlaybackParams(
                         onDismiss()
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f).heightIn(min = 40.dp),
             )
         }
     }
@@ -123,19 +170,36 @@ private fun PlaybackParams(
 private fun ParamsChoiceGroup(
     labelRes: StringResource,
     choice: ParamsChoice,
-    iconRes: DrawableResource? = null,
+    iconRes: DrawableResource,
+    inline: Boolean,
 ) {
-    ParamsGroupHeader(labelRes, iconRes)
+    if (inline && choice.options.size <= 2) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ParamsLabel(labelRes, iconRes, modifier = Modifier.weight(0.4f))
+            ParamsOptions(choice, Modifier.weight(0.6f))
+        }
+    } else {
+        ParamsGroupHeader(labelRes, iconRes)
+        ParamsOptions(choice, Modifier.fillMaxWidth())
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ParamsOptions(choice: ParamsChoice, modifier: Modifier) {
+    val gap = playerDim(PlayerDims.VS_10).coerceIn(6.dp, 10.dp)
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(playerDim(PlayerDims.VS_10)),
-        verticalArrangement = Arrangement.spacedBy(playerDim(PlayerDims.VS_10)),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         choice.options.forEachIndexed { index, option ->
             SheetButton(
                 text = option,
                 selected = index == choice.selected,
                 onClick = { choice.onSelect(index) },
-                contentPadding = playerDim(PlayerDims.VS_20),
+                modifier = Modifier.heightIn(min = 32.dp),
+                contentPadding = playerDim(PlayerDims.VS_15).coerceIn(8.dp, 16.dp),
             )
         }
     }
@@ -147,7 +211,18 @@ fun ParamsGroupHeader(
     iconRes: DrawableResource? = null,
     valueText: String? = null,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    ParamsLabel(labelRes, iconRes, Modifier.fillMaxWidth(), valueText)
+    Spacer(Modifier.height(playerDim(PlayerDims.VS_10)))
+}
+
+@Composable
+private fun ParamsLabel(
+    labelRes: StringResource,
+    iconRes: DrawableResource?,
+    modifier: Modifier,
+    valueText: String? = null,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (iconRes != null) {
             Icon(
                 painter = painterResource(iconRes),
@@ -173,14 +248,14 @@ fun ParamsGroupHeader(
             )
         }
     }
-    Spacer(Modifier.height(playerDim(PlayerDims.VS_10)))
 }
 
 @Composable
-fun ParamsGroupDivider() {
-    Spacer(Modifier.height(playerDim(PlayerDims.VS_15)))
+fun ParamsGroupDivider(compact: Boolean = false) {
+    val gap = if (compact) 4.dp else playerDim(PlayerDims.VS_15)
+    Spacer(Modifier.height(gap))
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-    Spacer(Modifier.height(playerDim(PlayerDims.VS_15)))
+    Spacer(Modifier.height(gap))
 }
 
 @Composable
@@ -194,13 +269,17 @@ private fun ParamsSliderGroup(
     val stop = index.roundToInt().coerceIn(choice.options.indices)
     ParamsGroupHeader(labelRes, iconRes, choice.options[stop])
     if (choice.options.size == 1) return
+    val label = stringResource(labelRes)
     PlayerParamsSlider(
         value = index,
         steps = choice.options.size - 2,
         valueRange = 0f..choice.options.lastIndex.toFloat(),
         onValueChange = { index = it },
         onValueChangeFinished = { choice.onSelect(index.roundToInt().coerceIn(choice.options.indices)) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics {
+            contentDescription = label
+            stateDescription = choice.options[stop]
+        },
     )
 }
 

@@ -8,6 +8,8 @@ import com.github.avbox.osc.data.AppGraph
 import com.github.avbox.osc.data.CurrentSubscription
 import com.github.avbox.osc.data.EpisodeTotals
 import com.github.avbox.osc.data.FollowWatched
+import com.github.avbox.osc.data.HistoryRemoval
+import com.github.avbox.osc.data.PlaybackPorts
 import com.github.avbox.osc.data.PlaybackProgress
 import com.github.avbox.osc.data.VodFollow
 import com.github.avbox.osc.data.WatchProgressStore
@@ -103,7 +105,7 @@ class DesktopLibraryController(private val scope: CoroutineScope) {
 
     private var historyLimit = -1
 
-    private var historyCid = ""
+    private var historyCid: String? = null
 
     private var sourceNameCache: HashMap<String, String>? = null
 
@@ -122,7 +124,11 @@ class DesktopLibraryController(private val scope: CoroutineScope) {
         val cid = CurrentSubscription.cid()
         if (historyJob != null && historyLimit == limit && historyCid == cid) return
         historyLimit = limit
-        historyCid = cid
+        if (historyCid != cid) {
+            historyItems = emptyList()
+            exitHistoryEdit()
+            historyCid = cid
+        }
         historyJob?.cancel()
         historyJob = scope.launch {
             AppGraph.historyRepository.observeVodRecords(cid, limit)
@@ -220,15 +226,7 @@ class DesktopLibraryController(private val scope: CoroutineScope) {
                 historyLoading = false
                 return@launch
             }
-            val limit = HistoryHelper.getHisNum(SearchSettingsStore.current.historyNumIndex)
-            val list = runCatching {
-                withContext(Dispatchers.IO) {
-                    AppGraph.historyRepository.observeVodRecords(CurrentSubscription.cid(), limit).first()
-                }
-            }.getOrNull() ?: return@launch
-            historyItems = resolveSourceNames(list)
             episodeTotals = EpisodeTotals.snapshot()
-            historyLoading = false
         }
     }
 
@@ -297,35 +295,26 @@ class DesktopLibraryController(private val scope: CoroutineScope) {
 
     fun deleteHistoryItems(items: List<VodInfo>) {
         if (items.isEmpty()) return
+        val cid = historyCid ?: CurrentSubscription.cid()
         historyPlacementAnim = true
-        scope.launch(Dispatchers.IO) {
-            items.forEach { item ->
-                AppGraph.historyRepository.deleteVodRecord(item.sourceKey, item)
-                WatchProgressStore.clearOwner(WatchProgressStore.ownerOf(item))
-                DesktopSkipMarks.clearOwner(WatchProgressStore.ownerOf(item))
-                DesktopContentPrefs.clear(DesktopContentPrefs.key(item.sourceKey, item.id))
-                val trackKey = DesktopTrackMemory.contentKey(item.sourceKey, item.id)
-                DesktopTrackMemory.delete(trackKey)
-                DesktopSubtitleMemory.delete(trackKey)
-            }
-            DesktopPlayer.invalidateContentPrefs()
-        }
+        scope.launch { AppGraph.historyRepository.deleteVodRecords(cid, items, ::clearHistoryPreferences) }
     }
 
     fun clearHistory() {
+        val cid = historyCid ?: CurrentSubscription.cid()
         historyPlacementAnim = false
-        scope.launch(Dispatchers.IO) {
-            val records = runCatching {
-                AppGraph.historyRepository.observeVodRecords(CurrentSubscription.cid(), Int.MAX_VALUE).first()
-            }.getOrDefault(emptyList())
-            AppGraph.historyRepository.deleteVodRecordAll()
-            DesktopContentPrefs.clearAll(records.mapNotNull { DesktopContentPrefs.key(it.sourceKey, it.id) })
-            DesktopSkipMarks.clearOwners(records.map { WatchProgressStore.ownerOf(it) })
-            WatchProgressStore.clearAll()
-            DesktopTrackMemory.deleteAll()
-            DesktopSubtitleMemory.deleteAll()
-            DesktopPlayer.invalidateContentPrefs()
+        scope.launch { AppGraph.historyRepository.deleteVodRecordAll(cid, ::clearHistoryPreferences) }
+    }
+
+    private fun clearHistoryPreferences(removal: HistoryRemoval) {
+        DesktopContentPrefs.clearAll(removal.owners)
+        DesktopSkipMarks.clearOwners(removal.owners)
+        removal.unreferencedKeys(DesktopTrackMemory::contentKey).forEach { key ->
+            DesktopTrackMemory.delete(key)
+            DesktopSubtitleMemory.delete(key)
         }
+        val active = WatchProgressStore.ownerOf(PlaybackPorts.ports?.currentVod())
+        if (active in removal.owners) DesktopPlayer.invalidateContentPrefs()
     }
 
     fun enterCollectEdit() {

@@ -82,7 +82,7 @@ jobs:
           source_version=$(sed -n 's/^avboxVersion=//p' gradle.properties)
           test "$VERSION" = "$source_version"
           if [[ "$PUBLISH" == true ]]; then
-            ! git show-ref --verify --quiet "refs/tags/$TAG"
+            # Existing releases are updated in place after the APK passes verification.
             python3 - <<'PY'
           from pathlib import Path
           lines = Path('custom/release-notes.md').read_text().splitlines()
@@ -157,9 +157,17 @@ jobs:
         run: |
           set -euo pipefail
           commit=$(git rev-parse HEAD)
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$TAG" "$commit" -m "$VERSION"
-          git push origin "refs/tags/$TAG"
-          gh release create "$TAG" app/build/outputs/apk/release/AVBox_release.apk --verify-tag --title "AVBox $VERSION" --notes-file custom/release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Keep the existing release/tag and replace only the verified build asset.
+            gh release upload "$TAG" app/build/outputs/apk/release/AVBox_release.apk --clobber
+            gh release edit "$TAG" --title "AVBox $VERSION" --notes-file custom/release-notes.md
+          else
+            if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$TAG" "$commit" -m "$VERSION"
+              git push origin "refs/tags/$TAG"
+            fi
+            gh release create "$TAG" app/build/outputs/apk/release/AVBox_release.apk --verify-tag --title "AVBox $VERSION" --notes-file custom/release-notes.md
+          fi
       - name: Remove signing material
         if: always()
         shell: bash
